@@ -25,7 +25,8 @@ namespace CarCrash
         // —— 救援派车 ——
         public bool SendHearse = true;   // 0.1.1 灵车开到路边收殓（用户 2026-12-25「司机死路边，灵车为什么去他家呀？」）
         public float HearseWaitHours = 3f;
-        public bool SendAmbulance = true, SendPolice = true, PoliceMedium = false, SendTow = true, UseDisaster = true, UseFire = true;
+        public bool SendAmbulance = true, SendPolice = true, PoliceMedium = false, SendTow = true;   // 0.1.2（用户 2026-12-25「消防跟这事没关系」「参与方有些多」）：拖车只认道路养护，删掉灾难救援/消防兜底（旧设置文件里的 UseDisaster/UseFire 读档时忽略）
+        public float NoTowHours = 4f;   // 0.1.2 没有道路养护车来拖时，坏车停多久自己消失（比拖走慢，体现养护站的价值）
         public float DispatchDist = 5000f, RetryHours = 0.25f, ArriveRadius = 40f, AmbStopDist = 15f, TreatHours = 0.1f, MaxRescue = 12f, ParkNudge = 1f;
         public float HookHours = 0.2f, TowMeters = 400f, TowHours = 0.5f, EnrouteHours = 1.5f;
         // —— 反馈 ——

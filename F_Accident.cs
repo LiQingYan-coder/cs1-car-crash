@@ -35,7 +35,11 @@ namespace CarCrash
                 if (!any || now - a.Start >= H(s.MinorHours)) { foreach (var car in a.Cars) if (car.Fate == 0) ReleaseHold(car); Finish(a, "轻微事故处理完，两车各自离开", EvGreen); }
                 return;
             }
-            if (now - a.Start >= H(s.MaxHours)) { ForceEnd(a, now); return; }
+            // 0.1.2：坏车还在现场（等拖车或正被拖）时，按「坏车停多久自己消失」算，不被人那边的最长持续提前删掉
+            bool carsLeft = false; foreach (var car in a.Cars) if (car.Fate < 2) carsLeft = true;
+            float limit = carsLeft ? Mathf.Max(s.MaxHours, s.NoTowHours) : s.MaxHours;
+            if (now - a.Start >= H(limit)) { ForceEnd(a, now); return; }
+            if (now - a.Start >= H(s.MaxHours) && a.Victim != 0 && a.VSt < 4) { if (a.Dead) FinishDeath(a); else GoHome(a, "超时"); }
             if (s.Effects && now >= a.NextSmoke)
             {
                 a.NextSmoke = now + H(s.SmokeHours);
@@ -68,7 +72,7 @@ namespace CarCrash
             CTrace.E("anomaly", $"\"acc\":{a.Id},\"what\":\"timeout\",\"vst\":{a.VSt},\"resc\":{a.Resc.Count}");
             if (a.Victim != 0 && a.VSt < 4) { if (a.Dead) FinishDeath(a); else GoHome(a, "超时"); }
             foreach (var car in a.Cars) if (car.Fate < 2) { Effect(FadeFx, vs[car.V].GetLastFramePosition(), 1f); ReleaseVehicleSafe(car.V); car.Fate = 2; Faded++; }
-            Finish(a, "超过最长持续时间，事故车冒烟淡出", EvGray);
+            Finish(a, "没人来拖，坏车冒烟消失", EvGray);
         }
 
         // 关总开关 / 禁用 / 「清除全部」按钮：所有事故按兜底收尾，表全部清空，恢复原版

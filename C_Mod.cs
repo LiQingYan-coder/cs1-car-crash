@@ -8,7 +8,7 @@ namespace CarCrash
 {
     public class Mod : IUserMod
     {
-        public string Name => "车祸 CarCrash 0.1.1";
+        public string Name => "车祸 CarCrash 0.1.2";
         public string Description => "两车真撞上（车身重叠、同一高度、还在互相靠近）才会掷骰子出车祸；分轻微/中等/严重，伤员由人拉到路边，救护车、警车、道路养护拖车都停在路边处理。Ctrl+Shift+K 开面板。";
 
         public void OnEnabled() { Settings.Load(); HarmonyHelper.DoOnHarmonyReady(Patches.Apply); }
@@ -39,7 +39,7 @@ namespace CarCrash
             UIx.Slider(cap, "同地点冷却半径 米（默认 150：这个范围内刚出过事故就不再出）", 50f, 1000f, 10f, s.CooldownRadius, v => { s.CooldownRadius = v; Sv(); });
             UIx.Slider(cap, "同地点冷却时长 游戏小时（默认 1）", 0f, 12f, 0.25f, s.CooldownHours, v => { s.CooldownHours = v; Sv(); });
             UIx.Slider(cap, "全城同时事故上限（默认 3）", 1f, 20f, 1f, s.MaxActive, v => { s.MaxActive = v; Sv(); });
-            UIx.Slider(cap, "每起事故最长持续 游戏小时（默认 2：到时间还没处理完，车冒烟淡出删掉，伤员回家，死者记在家里）", 0.25f, 12f, 0.25f, s.MaxHours, v => { s.MaxHours = v; Sv(); });
+            UIx.Slider(cap, "每起事故最长持续 游戏小时（默认 2：到时间还没处理完，伤员回家、死者记在家里；坏车还在等拖车的话，按下面「坏车停多久自己消失」算）", 0.25f, 12f, 0.25f, s.MaxHours, v => { s.MaxHours = v; Sv(); });
 
             var lv = H(1).AddGroup("分级（按接近速度两道门槛）");
             UIx.Slider(lv, "门槛 1 km/h（默认 25：低于它 = 轻微，两车停住双闪后各走各的）", 5f, 80f, 1f, s.Level1Kmh, v => { s.Level1Kmh = v; Sv(); });
@@ -72,10 +72,9 @@ namespace CarCrash
             UIx.Slider(rs, "全城事故用车上限（默认 12：防止全城的车都挤到一个路口）", 1f, 60f, 1f, s.MaxRescue, v => { s.MaxRescue = v; Sv(); });
             UIx.Slider(rs, "靠边程度 米（默认 1：没有停车道时，在最外侧车道上再往人行道一侧挪多少）", 0f, 3f, 0.1f, s.ParkNudge, v => { s.ParkNudge = v; Sv(); });
 
-            var tw = H(3).AddGroup("拖走中等/严重事故车（道路养护 → 灾难救援 → 消防 → 都没有就到时间冒烟淡出）");
-            UIx.Check(tw, "派车拖走（默认开；关掉 = 到最长持续时间冒烟淡出）", s.SendTow, b => { s.SendTow = b; Sv(); });
-            UIx.Check(tw, "没有道路养护站时用灾难救援车（默认开）", s.UseDisaster, b => { s.UseDisaster = b; Sv(); });
-            UIx.Check(tw, "再没有就用消防车（默认开）", s.UseFire, b => { s.UseFire = b; Sv(); });
+            var tw = H(3).AddGroup("拖走中等/严重事故车（只派道路养护；城里没有养护站或养护车都在忙，坏车就停在原地，到时间冒烟消失）");
+            UIx.Check(tw, "派道路养护车拖走（默认开；关掉 = 坏车一律到时间冒烟消失）", s.SendTow, b => { s.SendTow = b; Sv(); });
+            UIx.Slider(tw, "没人来拖时，坏车停多久自己消失 游戏小时（默认 4；有养护车拖一般 1 小时内清走，这就是建养护站的好处）", 1f, 12f, 0.5f, s.NoTowHours, v => { s.NoTowHours = v; Sv(); });
             UIx.Slider(tw, "挂钩作业时长 游戏小时（默认 0.2）", 0.05f, 2f, 0.05f, s.HookHours, v => { s.HookHours = v; Sv(); });
             UIx.Slider(tw, "拖多远就删车 米（默认 400；拖车先到站也删）", 50f, 3000f, 50f, s.TowMeters, v => { s.TowMeters = v; Sv(); });
             UIx.Slider(tw, "拖多久就删车 游戏小时（默认 0.5）", 0.1f, 3f, 0.1f, s.TowHours, v => { s.TowHours = v; Sv(); });

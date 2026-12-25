@@ -186,9 +186,7 @@ namespace CarCrash
                     if (now < a.NextTow || ActiveRescue() >= (int)s.MaxRescue) continue;
                     Vector3 cp = vs[car.V].GetLastFramePosition();
                     r = Dispatch(a, 2, cp, now, i);
-                    if (r == null && s.UseDisaster) r = Dispatch(a, 3, cp, now, i);
-                    if (r == null && s.UseFire) r = Dispatch(a, 4, cp, now, i);
-                    if (r == null) { a.NextTow = now + H(s.RetryHours); DispatchFail++; Log($"「{a.Where}」派不出拖车（没有空闲的道路养护/灾难救援/消防车），到最长持续时间会冒烟淡出", a.Pos, EvGray); }
+                    if (r == null) { a.NextTow = now + H(s.RetryHours); DispatchFail++; if (!a.NoTowLogged) { a.NoTowLogged = true; Log($"「{a.Where}」叫不到道路养护车拖车，坏车停在原地，{Mathf.Max(s.MaxHours, s.NoTowHours):0.#} 游戏小时后自己消失", a.Pos, EvGray); } }
                     return;   // 每步最多派一辆
                 }
                 if (!CheckEnroute(a, r, now)) { a.NextTow = now; continue; }

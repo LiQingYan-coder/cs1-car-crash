@@ -31,7 +31,7 @@ namespace CarCrash
         public readonly List<Car> Cars = new List<Car>(); public readonly List<Resc> Resc = new List<Resc>();
         public uint Victim; public ushort VInst; public bool Dead; public int VCar = -1;
         public byte VSt;   // 0 还没下车 1 躺在车边 2 正被拉 3 躺在路边 4 已上救护车 5 自己回家 6 死者已收走 7 没有伤亡
-        public Vector3 Curb; public uint VictimAt, CorpseUntil, HelperUntil, NextAmb, NextPol, NextTow, NextSmoke, TreatAt, LoadAt;
+        public bool NoTowLogged; public Vector3 Curb; public uint VictimAt, CorpseUntil, HelperUntil, NextAmb, NextPol, NextTow, NextSmoke, TreatAt, LoadAt;
         public uint Helper; public ushort HInst; public byte HKind;   // 1 另一辆车的司机 2 路人
         public uint MedCit1, MedCit2; public ushort Med1, Med2; public bool Done;
     }
