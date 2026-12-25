@@ -25,16 +25,17 @@ namespace CarCrash
                 case 1: { var p = ai as HospitalAI; if (p == null) return false; cap = p.AmbulanceCount; return true; }
                 case 2: { var p = ai as MaintenanceDepotAI; if (p == null) return false; cap = p.m_maintenanceTruckCount; return true; }
                 case 3: { var p = ai as DisasterResponseBuildingAI; if (p == null) return false; cap = p.m_vehicleCount; return true; }
-                default: { var p = ai as FireStationAI; if (p == null) return false; cap = p.m_fireTruckCount; return true; }
+                case 4: { var p = ai as FireStationAI; if (p == null) return false; cap = p.m_fireTruckCount; return true; }
+                default: { var p = ai as CemeteryAI; if (p == null) return false; cap = p.m_hearseCount; return true; }   // 0.1.1 灵车：墓地、火葬场都是 CemeteryAI（反编译 24205）
             }
         }
         static bool VehMatch(byte kind, VehicleAI ai)
         {
-            switch (kind) { case 0: return ai is PoliceCarAI; case 1: return ai is AmbulanceAI; case 2: return ai is MaintenanceTruckAI; case 3: return ai is DisasterResponseVehicleAI; default: return ai is FireTruckAI; }
+            switch (kind) { case 0: return ai is PoliceCarAI; case 1: return ai is AmbulanceAI; case 2: return ai is MaintenanceTruckAI; case 3: return ai is DisasterResponseVehicleAI; case 4: return ai is FireTruckAI; default: return ai is HearseAI; }
         }
         static TransferManager.TransferReason Reason(byte kind)
         {
-            switch (kind) { case 0: return TransferManager.TransferReason.Crime; case 1: return TransferManager.TransferReason.Sick; case 2: return TransferManager.TransferReason.RoadMaintenance; case 3: return TransferManager.TransferReason.Collapsed; default: return TransferManager.TransferReason.Fire; }
+            switch (kind) { case 0: return TransferManager.TransferReason.Crime; case 1: return TransferManager.TransferReason.Sick; case 2: return TransferManager.TransferReason.RoadMaintenance; case 3: return TransferManager.TransferReason.Collapsed; case 4: return TransferManager.TransferReason.Fire; default: return TransferManager.TransferReason.Dead; }
         }
 
         static Resc Dispatch(Acc a, byte kind, Vector3 goal, uint now, int carIdx)
@@ -74,7 +75,7 @@ namespace CarCrash
                 if (nav != 0 && nav != best) { try { vinfo.m_vehicleAI.SetTarget(v, ref vs[v], nav); ok = (vs[v].m_flags & Vehicle.Flags.Created) != 0; how = "借旁边的楼导航"; } catch { ok = false; } }
             }
             if (!ok) { vm.ReleaseVehicle(v); return null; }
-            if (kind != 2) vs[v].m_flags |= Vehicle.Flags.Emergency2;
+            if (kind != 2 && kind != 5) vs[v].m_flags |= Vehicle.Flags.Emergency2;   // 灵车不开警灯
             var r = new Resc { V = v, InfoIdx = vs[v].m_infoIndex, Depot = best, Kind = kind, St = 0, Sent = now, Goal = goal, CarIdx = carIdx };
             a.Resc.Add(r); VRole[v] = 2; VAcc[v] = a.Id; VInfo[v] = r.InfoIdx; VObj[v] = r;
             float km = Mathf.Sqrt(bd) / 1000f;
@@ -123,17 +124,19 @@ namespace CarCrash
         static void StepAmbulance(Acc a, uint now)
         {
             var s = Settings.I;
-            var r = ActiveOf(a, 1, -1);
+            byte kind = PickupKind(a);   // 0.1.1：伤员叫救护车，死者叫灵车，流程一样（原版 HearseAI 和 AmbulanceAI 结构相同，反编译 439826 / 424542）
+            bool want = a.Dead ? s.SendHearse : s.SendAmbulance;
+            var r = ActiveOf(a, kind, -1);
             if (r == null)
             {
-                if (!a.Dead && a.Victim != 0 && s.SendAmbulance && a.VSt >= 1 && a.VSt <= 3 && now >= a.NextAmb && ActiveRescue() < (int)s.MaxRescue)
-                { if (Dispatch(a, 1, a.Curb, now, -1) == null) { a.NextAmb = now + H(s.RetryHours); DispatchFail++; Log($"「{a.Where}」叫不到救护车，稍后再试", a.Pos, EvGray, a.Victim); } }
+                if (a.Victim != 0 && want && a.VSt >= 1 && a.VSt <= 3 && now >= a.NextAmb && ActiveRescue() < (int)s.MaxRescue)
+                { if (Dispatch(a, kind, a.Curb, now, -1) == null) { a.NextAmb = now + H(s.RetryHours); DispatchFail++; Log($"「{a.Where}」叫不到{KindName(kind)}，稍后再试", a.Pos, EvGray, a.Victim); } }
                 return;
             }
             if (!CheckEnroute(a, r, now)) { a.NextAmb = now; ReleaseMedics(a); return; }
-            if (a.VSt == 5 || a.VSt == 6 || a.Victim == 0) { ReleaseMedics(a); SendBack(r, "伤员已不在"); return; }
+            if (a.VSt == 5 || a.VSt == 6 || a.Victim == 0) { ReleaseMedics(a); SendBack(r, a.Dead ? "遗体已不在" : "伤员已不在"); return; }
             if (r.St != 2) return;
-            if (a.VSt <= 3 && a.Med1 == 0 && a.Med2 == 0) { SpawnMedics(a, r, now); a.TreatAt = 0; r.T = now; Log("救护车停在路边，2 名医护下车抬担架", Singleton<VehicleManager>.instance.m_vehicles.m_buffer[r.V].GetLastFramePosition(), EvGreen, 0, r.V); return; }
+            if (a.VSt <= 3 && a.Med1 == 0 && a.Med2 == 0) { SpawnMedics(a, r, now); a.TreatAt = 0; r.T = now; Log(a.Dead ? "灵车停在路边，2 名殡葬人员下车收殓" : "救护车停在路边，2 名医护下车抬担架", Singleton<VehicleManager>.instance.m_vehicles.m_buffer[r.V].GetLastFramePosition(), a.Dead ? EvGray : EvGreen, 0, r.V); return; }
             if (a.VSt == 3)
             {
                 bool m1 = !InstOk(a.Med1, a.MedCit1) || IRole[a.Med1] == 7, m2 = !InstOk(a.Med2, a.MedCit2) || IRole[a.Med2] == 7;
@@ -143,9 +146,11 @@ namespace CarCrash
             {
                 var cits = Singleton<CitizenManager>.instance.m_citizens.m_buffer;
                 bool medIn = a.MedCit1 == 0 || (cits[a.MedCit1].m_flags & Citizen.Flags.Created) == 0 || cits[a.MedCit1].m_instance == 0 || !InstOk(a.Med1, a.MedCit1);
-                if (medIn || now - a.LoadAt > H(0.15f)) { SendBack(r, "送医"); a.Med1 = 0; Log($"救护车载着{CName(a.Victim)}开往医院", a.Pos, EvGreen, a.Victim, r.V); }
+                if (medIn || now - a.LoadAt > H(0.15f)) { SendBack(r, a.Dead ? "送往墓地" : "送医"); a.Med1 = 0; Log(a.Dead ? $"灵车载着{CName(a.Victim)}的遗体开往墓地/火葬场" : $"救护车载着{CName(a.Victim)}开往医院", a.Pos, a.Dead ? EvGray : EvGreen, a.Victim, r.V); }
             }
         }
+
+        internal static byte PickupKind(Acc a) => a.Dead ? (byte)5 : (byte)1;
 
         static void StepPolice(Acc a, uint now)
         {

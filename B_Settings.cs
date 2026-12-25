@@ -23,6 +23,8 @@ namespace CarCrash
         public bool BumpUp = true;
         public float HelperRadius = 40f, DragSpeed = 0.5f, WalkSpeed = 1f, HelperWaitHours = 0.3f, CorpseHours = 0.5f, InjuryWaitHours = 3f;
         // —— 救援派车 ——
+        public bool SendHearse = true;   // 0.1.1 灵车开到路边收殓（用户 2026-12-25「司机死路边，灵车为什么去他家呀？」）
+        public float HearseWaitHours = 3f;
         public bool SendAmbulance = true, SendPolice = true, PoliceMedium = false, SendTow = true, UseDisaster = true, UseFire = true;
         public float DispatchDist = 5000f, RetryHours = 0.25f, ArriveRadius = 40f, AmbStopDist = 15f, TreatHours = 0.1f, MaxRescue = 12f, ParkNudge = 1f;
         public float HookHours = 0.2f, TowMeters = 400f, TowHours = 0.5f, EnrouteHours = 1.5f;

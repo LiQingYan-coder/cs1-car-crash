@@ -47,6 +47,7 @@ namespace CarCrash
             P(typeof(ResidentAI), "GetLocalizedStatus", st1, nameof(StatusPost));
             P(typeof(TouristAI), "GetLocalizedStatus", st1, nameof(StatusPost));
             P(typeof(ParamedicAI), "GetLocalizedStatus", st1, nameof(StatusPost));
+            P(typeof(HearseDriverAI), "GetLocalizedStatus", st1, nameof(StatusPost));   // 0.1.1
             P(typeof(ResidentAI), "GetLocalizedStatus", st2, nameof(StatusPost2));
             P(typeof(TouristAI), "GetLocalizedStatus", st2, nameof(StatusPost2));
             var vst = new[] { typeof(ushort), typeof(Vehicle).MakeByRefType(), typeof(InstanceID).MakeByRefType() };
@@ -55,6 +56,7 @@ namespace CarCrash
             P(typeof(BusAI), "GetLocalizedStatus", vst, nameof(VehStatusPost));
             P(typeof(TaxiAI), "GetLocalizedStatus", vst, nameof(VehStatusPost));
             P(typeof(AmbulanceAI), "GetLocalizedStatus", vst, nameof(VehStatusPost));
+            P(typeof(HearseAI), "GetLocalizedStatus", vst, nameof(VehStatusPost));   // 0.1.1
             P(typeof(PoliceCarAI), "GetLocalizedStatus", vst, nameof(VehStatusPost));
             P(typeof(MaintenanceTruckAI), "GetLocalizedStatus", vst, nameof(VehStatusPost));
             P(typeof(DisasterResponseVehicleAI), "GetLocalizedStatus", vst, nameof(VehStatusPost));
@@ -127,7 +129,7 @@ namespace CarCrash
                 case 3: __result = "看到车祸，过去帮忙"; break;
                 case 4: __result = "正把伤员拉到路边"; break;
                 case 5: __result = "守在伤员身边"; break;
-                case 6: case 7: __result = "医护：抢救车祸伤员"; break;
+                case 6: case 7: __result = Singleton<CitizenManager>.instance.m_instances.m_buffer[o].Info?.m_citizenAI is HearseDriverAI ? "殡葬人员：收殓车祸遇难者" : "医护：抢救车祸伤员"; break;
                 case 8: __result = "车祸身亡（躺在路边）"; break;
                 default: return;
             }

@@ -37,7 +37,7 @@ namespace CarCrash
             relativePosition = new Vector3(Settings.I.PanelX, Settings.I.PanelY);
             dragHandle = AddUIComponent<UIDragHandle>(); dragHandle.relativePosition = Vector3.zero; dragHandle.target = this;
             dragHandle.eventMouseUp += (c, p) => { ClampOnScreen(); Settings.I.PanelX = relativePosition.x; Settings.I.PanelY = relativePosition.y; Settings.Save(); };
-            var title = AddUIComponent<UILabel>(); title.isInteractive = false; title.text = "车祸 0.1.0"; title.textScale = 1.1f; title.relativePosition = new Vector3(12, 10);
+            var title = AddUIComponent<UILabel>(); title.isInteractive = false; title.text = "车祸 0.1.1"; title.textScale = 1.1f; title.relativePosition = new Vector3(12, 10);
             fixedParts.Add(dragHandle); fixedParts.Add(title);
             collapseBtn = AddUIComponent<UIButton>(); collapseBtn.width = 28; collapseBtn.height = 26; collapseBtn.tooltip = "折叠 / 展开面板";
             collapseBtn.normalBgSprite = "ButtonMenu"; collapseBtn.hoveredBgSprite = "ButtonMenuHovered"; collapseBtn.pressedBgSprite = "ButtonMenuPressed";

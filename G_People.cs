@@ -159,11 +159,12 @@ namespace CarCrash
             else if (a.VSt == 3)
             {
                 if (a.HKind != 0 && now >= a.HelperUntil) ReleaseHelper(a);
-                if (a.Dead && now >= a.CorpseUntil) FinishDeath(a);
+                if (a.Dead && !Settings.I.SendHearse && now >= a.CorpseUntil) FinishDeath(a);   // 不派灵车：照旧躺一阵后记成死在家里
+                else if (a.Dead && Settings.I.SendHearse && now - a.VictimAt > H(Settings.I.HearseWaitHours) && !AmbParked(a)) FinishDeath(a);   // 等不到灵车的兜底
                 else if (!a.Dead && now - a.VictimAt > H(Settings.I.InjuryWaitHours) && !AmbParked(a)) GoHome(a, "等不到救护车");
             }
         }
-        static bool AmbParked(Acc a) { foreach (var r in a.Resc) if (r.Kind == 1 && r.St == 2) return true; return false; }
+        static bool AmbParked(Acc a) { foreach (var r in a.Resc) if ((r.Kind == 1 || r.Kind == 5) && r.St == 2) return true; return false; }
         static Vector3 PosOf(ushort o) => Singleton<CitizenManager>.instance.m_instances.m_buffer[o].GetLastFramePosition();
 
         // 伤员等不到车：收回实体，人回家（记成在家生病，原版会按在家病人处理；未实机核实）；没家的游客记成在最近的楼里
@@ -224,9 +225,10 @@ namespace CarCrash
         {
             var cm = Singleton<CitizenManager>.instance; var cits = cm.m_citizens.m_buffer; var insts = cm.m_instances.m_buffer; var vs = Singleton<VehicleManager>.instance.m_vehicles.m_buffer;
             var svc = vs[r.V].Info.m_class.m_service;
+            bool hearse = r.Kind == 5;   // 0.1.1 灵车：照原版 HearseAI.CreateDriver（439949）用 Male + Senior0，模型的 AI 是 HearseDriverAI
             for (int k = 0; k < 2; k++)
             {
-                var info = cm.GetGroupCitizenInfo(ref rnd, svc, Citizen.Gender.Female, Citizen.SubCulture.Generic, Citizen.AgePhase.Adult0);
+                var info = cm.GetGroupCitizenInfo(ref rnd, svc, hearse ? Citizen.Gender.Male : Citizen.Gender.Female, Citizen.SubCulture.Generic, hearse ? Citizen.AgePhase.Senior0 : Citizen.AgePhase.Adult0);
                 if (info == null) break;
                 uint mc; if (!cm.CreateCitizen(out mc, 90, rnd.Int32(256u), ref rnd, info.m_gender)) break;
                 ushort mi; if (!cm.CreateCitizenInstance(out mi, ref rnd, info, mc)) { cm.ReleaseCitizen(mc); break; }   // 只有临时医护会这样删，和原版一样
@@ -250,8 +252,9 @@ namespace CarCrash
             uint c = a.Victim;
             if (InstOk(a.VInst, c)) { IRole[a.VInst] = 0; cm.ReleaseCitizenInstance(a.VInst); }
             a.VInst = 0;
-            cits[c].Sick = true; cits[c].SetVehicle(c, r.V, 0u); cits[c].CurrentLocation = Citizen.Location.Moving;
-            if (cits[c].m_vehicle != r.V) { GoHome(a, "救护车没位置"); return; }
+            if (a.Dead) { cits[c].Sick = false; cits[c].Dead = true; } else cits[c].Sick = true;   // 0.1.1 死者上灵车：原版 HearseAI.ArriveAtSource 只收 Dead 的人（440087）
+            cits[c].SetVehicle(c, r.V, 0u); cits[c].CurrentLocation = Citizen.Location.Moving;
+            if (cits[c].m_vehicle != r.V) { if (a.Dead) FinishDeath(a); else GoHome(a, "救护车没位置"); return; }
             vs[r.V].m_transferSize++;
             a.VSt = 4; AmbLoaded++; a.LoadAt = now;
             ReleaseHelper(a);
@@ -260,11 +263,12 @@ namespace CarCrash
             if (InstOk(a.Med1, a.MedCit1))
             {
                 IRole[a.Med1] = 0;
-                var st = cm.GetGroupCitizenInfo(ref rnd, vs[r.V].Info.m_class.m_service, Citizen.Gender.Female, Citizen.SubCulture.Generic, Citizen.AgePhase.Adult1);
+                bool hearse = r.Kind == 5;   // 灵车：原版 CanLeave 换成 Male + Senior1（抬棺模型，HearseDriverAI.m_hasCoffin，反编译 439935 / 97705）
+                var st = cm.GetGroupCitizenInfo(ref rnd, vs[r.V].Info.m_class.m_service, hearse ? Citizen.Gender.Male : Citizen.Gender.Female, Citizen.SubCulture.Generic, hearse ? Citizen.AgePhase.Senior1 : Citizen.AgePhase.Adult1);
                 if (st != null) insts[a.Med1].Info = st;
                 try { insts[a.Med1].Info.m_citizenAI.SetTarget(a.Med1, ref insts[a.Med1], 0); } catch (Exception e) { Debug.LogWarning("[CarCrash] 担架回车失败: " + e.Message); }
             }
-            Log($"{CName(c)}被医护抬上担架送上救护车", vs[r.V].GetLastFramePosition(), EvGreen, c, r.V);
+            Log(a.Dead ? $"{CName(c)}的遗体被殡葬人员抬上灵车" : $"{CName(c)}被医护抬上担架送上救护车", vs[r.V].GetLastFramePosition(), a.Dead ? EvGray : EvGreen, c, r.V);
             CTrace.E("loaded", $"\"acc\":{a.Id},\"cit\":{c},\"amb\":{r.V},\"transfer\":{vs[r.V].m_transferSize}");
         }
 

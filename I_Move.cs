@@ -65,13 +65,13 @@ namespace CarCrash
             var r = VObj[id] as Resc; if (r == null) { ClearV(id); return false; }
             if (role == 2)
             {   // 救援车在途：只看距离，到了就接管靠边；没到交还原版这一步
-                float rad = r.Kind == 1 ? Settings.I.AmbStopDist : Settings.I.ArriveRadius;
+                float rad = (r.Kind == 1 || r.Kind == 5) ? Settings.I.AmbStopDist : Settings.I.ArriveRadius;   // 0.1.1 灵车同救护车
                 Vector3 to = r.Goal - f.m_position; bool near = new Vector2(to.x, to.z).sqrMagnitude < rad * rad && Mathf.Abs(to.y) < 8f;
                 bool vanillaArrived = (d.m_flags & (Vehicle.Flags.WaitingPath | Vehicle.Flags.Spawned)) == Vehicle.Flags.Spawned && (d.m_flags & Vehicle.Flags.Stopped) != 0 && now - r.Sent > 64;
                 if (!near && !vanillaArrived) return false;
                 Acc a; if (!Accs.TryGetValue(VAcc[id], out a)) { ClearV(id); return false; }
                 Vector3 fw = f.m_rotation * Vector3.forward; Vector3 nearP; float shift;
-                if (r.Kind == 1) { nearP = a.Curb; shift = 3f; }
+                if (r.Kind == 1 || r.Kind == 5) { nearP = a.Curb; shift = 3f; }
                 else if (r.Kind == 0) { nearP = a.Pos; shift = -14f; }
                 else { var car = r.CarIdx >= 0 && r.CarIdx < a.Cars.Count ? a.Cars[r.CarIdx] : null; nearP = car != null && Alive(car.V, car.InfoIdx) ? Singleton<VehicleManager>.instance.m_vehicles.m_buffer[car.V].GetLastFramePosition() : a.Pos; shift = (car != null ? car.Len * 0.5f : 2f) + d.Info.m_generatedInfo.m_size.z * 0.5f + 2f; }
                 if (!CurbSpot(nearP, fw, shift, out r.Park, out r.ParkRot)) { r.Park = f.m_position; r.ParkRot = f.m_rotation; }

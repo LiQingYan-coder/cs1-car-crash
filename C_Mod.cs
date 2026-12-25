@@ -8,7 +8,7 @@ namespace CarCrash
 {
     public class Mod : IUserMod
     {
-        public string Name => "车祸 CarCrash 0.1.0";
+        public string Name => "车祸 CarCrash 0.1.1";
         public string Description => "两车真撞上（车身重叠、同一高度、还在互相靠近）才会掷骰子出车祸；分轻微/中等/严重，伤员由人拉到路边，救护车、警车、道路养护拖车都停在路边处理。Ctrl+Shift+K 开面板。";
 
         public void OnEnabled() { Settings.Load(); HarmonyHelper.DoOnHarmonyReady(Patches.Apply); }
@@ -54,11 +54,13 @@ namespace CarCrash
             UIx.Slider(hp, "拉人到路边的速度（步速的倍数，默认 0.5；没帮手时再减半）", 0.2f, 1f, 0.05f, s.DragSpeed, v => { s.DragSpeed = v; Sv(); });
             UIx.Slider(hp, "帮手和医护的步行速度倍率（默认 1）", 0.5f, 2f, 0.1f, s.WalkSpeed, v => { s.WalkSpeed = v; Sv(); });
             UIx.Slider(hp, "帮手拉到路边后守多久 游戏小时（默认 0.3；救护车先到就先走）", 0f, 2f, 0.05f, s.HelperWaitHours, v => { s.HelperWaitHours = v; Sv(); });
-            UIx.Slider(hp, "死者在路边躺多久 游戏小时（默认 0.5；之后记成死在家里，原版灵车去家里拉）", 0.05f, 3f, 0.05f, s.CorpseHours, v => { s.CorpseHours = v; Sv(); });
+            UIx.Slider(hp, "不派灵车时，死者在路边躺多久 游戏小时（默认 0.5；之后记成死在家里，原版灵车去家里拉）", 0.05f, 3f, 0.05f, s.CorpseHours, v => { s.CorpseHours = v; Sv(); });
             UIx.Slider(hp, "伤员最长等救护车 游戏小时（默认 3：超时自己起身回家，原版当在家生病处理）", 0.5f, 12f, 0.5f, s.InjuryWaitHours, v => { s.InjuryWaitHours = v; Sv(); });
 
             var rs = H(2).AddGroup("派哪些车（都从最近、有空车的站直派，停在路边，不横在路中间）");
             UIx.Check(rs, "中等事故派救护车（默认开；医护 2 人下车抬担架）", s.SendAmbulance, b => { s.SendAmbulance = b; Sv(); });
+            UIx.Check(rs, "严重事故派灵车到路边（默认开；殡葬人员 2 人下车收殓，开回墓地/火葬场）", s.SendHearse, b => { s.SendHearse = b; Sv(); });
+            UIx.Slider(rs, "死者最长等灵车 游戏小时（默认 3；等不到就记成死在家里，原版灵车去家里拉）", 0.5f, 12f, 0.5f, s.HearseWaitHours, v => { s.HearseWaitHours = v; Sv(); });
             UIx.Check(rs, "严重事故派一辆警车维持现场（默认开）", s.SendPolice, b => { s.SendPolice = b; Sv(); });
             UIx.Check(rs, "中等事故也派警车（默认关）", s.PoliceMedium, b => { s.PoliceMedium = b; Sv(); });
             UIx.Slider(rs, "派车最远距离 米（默认 5000）", 500f, 20000f, 100f, s.DispatchDist, v => { s.DispatchDist = v; Sv(); });

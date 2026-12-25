@@ -200,7 +200,7 @@ namespace CarCrash
                 case 3: parts.Add(a.Dead ? "死者躺在路边" : "伤员在路边等救护车"); break;
                 case 4: parts.Add("伤员已上救护车"); break;
                 case 5: parts.Add("伤员等不到车，自己回家"); break;
-                case 6: parts.Add("死者已移走（灵车去家里收）"); break;
+                case 6: parts.Add("遗体已移走"); break;
             }
             foreach (var r in a.Resc) { if (r.St >= 3) continue; parts.Add(KindName(r.Kind) + (r.St == 0 ? "在途" : r.St == 1 ? "靠边中" : "到场")); }
             int left = 0; foreach (var c in a.Cars) if (c.Fate == 0) left++;
@@ -208,6 +208,6 @@ namespace CarCrash
             if (left > 0) parts.Add($"事故车 {left} 辆待拖"); if (towing > 0) parts.Add($"拖走中 {towing} 辆");
             return string.Join("，", parts.ToArray());
         }
-        internal static string KindName(byte k) => k == 0 ? "警车" : k == 1 ? "救护车" : k == 2 ? "养护车" : k == 3 ? "灾难救援车" : "消防车";
+        internal static string KindName(byte k) => k == 0 ? "警车" : k == 1 ? "救护车" : k == 2 ? "养护车" : k == 3 ? "灾难救援车" : k == 4 ? "消防车" : "灵车";
     }
 }
