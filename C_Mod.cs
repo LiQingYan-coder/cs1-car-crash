@@ -8,7 +8,7 @@ namespace CarCrash
 {
     public class Mod : IUserMod
     {
-        public string Name => "车祸 CarCrash 0.1.2";
+        public string Name => "车祸 CarCrash 0.1.3";
         public string Description => "两车真撞上（车身重叠、同一高度、还在互相靠近）才会掷骰子出车祸；分轻微/中等/严重，伤员由人拉到路边，救护车、警车、道路养护拖车都停在路边处理。Ctrl+Shift+K 开面板。";
 
         public void OnEnabled() { Settings.Load(); HarmonyHelper.DoOnHarmonyReady(Patches.Apply); }
@@ -39,6 +39,7 @@ namespace CarCrash
             UIx.Slider(cap, "同地点冷却半径 米（默认 150：这个范围内刚出过事故就不再出）", 50f, 1000f, 10f, s.CooldownRadius, v => { s.CooldownRadius = v; Sv(); });
             UIx.Slider(cap, "同地点冷却时长 游戏小时（默认 1）", 0f, 12f, 0.25f, s.CooldownHours, v => { s.CooldownHours = v; Sv(); });
             UIx.Slider(cap, "全城同时事故上限（默认 3）", 1f, 20f, 1f, s.MaxActive, v => { s.MaxActive = v; Sv(); });
+            UIx.Check(cap, "只在已买的地块里发生（默认开；地图边界外的车照常跑，不出车祸）", s.OnlyOwnedArea, b => { s.OnlyOwnedArea = b; Sv(); });
             UIx.Slider(cap, "每起事故最长持续 游戏小时（默认 2：到时间还没处理完，伤员回家、死者记在家里；坏车还在等拖车的话，按下面「坏车停多久自己消失」算）", 0.25f, 12f, 0.25f, s.MaxHours, v => { s.MaxHours = v; Sv(); });
 
             var lv = H(1).AddGroup("分级（按接近速度两道门槛）");

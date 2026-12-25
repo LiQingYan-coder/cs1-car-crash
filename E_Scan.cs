@@ -68,6 +68,8 @@ namespace CarCrash
             float closing = dist > 0.05f ? -Vector3.Dot(rv, d / dist) : rv.magnitude;
             float kmh = closing * KmhPerUnit;
             if (kmh < s.TriggerKmh) return;   // 排队、静止时的穿模：几乎没有接近速度
+            // 0.1.3：只管已买的地块（GameAreaManager.PointOutOfArea，反编译 256778：按 1920 米一格查地块，没买的返回 true）
+            if (s.OnlyOwnedArea && Singleton<GameAreaManager>.instance.PointOutOfArea((fa.m_position + fb.m_position) * 0.5f)) return;
             uint key = ((uint)a << 16) | b;
             if (PairSeen.ContainsKey(key)) { PairSeen[key] = now; return; }
             PairSeen[key] = now;
