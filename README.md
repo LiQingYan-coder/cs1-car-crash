@@ -7,7 +7,7 @@
 
 ## English
 
-**Car Crash 0.1.3** — Traffic accidents that only happen where cars really collide: two vehicles whose bodies overlap at the same height while still closing in roll a dice per contact, so crashes cluster where traffic is dense. Minor / medium / severe; the injured or killed person is the real driver, dragged to the curb; ambulance, police and road-maintenance tow trucks park at the roadside.
+**Car Crash 0.1.4** — Traffic accidents that only happen where cars really collide: two vehicles whose bodies overlap at the same height while still closing in roll a dice per contact, so crashes cluster where traffic is dense. Minor / medium / severe; the injured or killed person is the real driver, dragged to the curb; ambulance, police and road-maintenance tow trucks park at the roadside.
 
 ### 1. Features
 
@@ -39,7 +39,7 @@ Report issues with the game's `output_log.txt`; the mod logs with its own prefix
 
 ## 中文
 
-**车祸 0.1.3**：只在两车真撞上的地方出车祸：车身重叠、同一高度、还在互相靠近，每次撞上各掷一次骰子，所以车多、穿模多的地方事故多。分轻微、中等、严重；伤员或死者就是事故车里的真实司机，被人拉到路边；救护车、警车、道路养护拖车都停在路边处理。
+**车祸 0.1.4**：只在两车真撞上的地方出车祸：车身重叠、同一高度、还在互相靠近，每次撞上各掷一次骰子，所以车多、穿模多的地方事故多。分轻微、中等、严重；伤员或死者就是事故车里的真实司机，被人拉到路边；救护车、警车、道路养护拖车都停在路边处理。
 
 ### 一、功能
 
