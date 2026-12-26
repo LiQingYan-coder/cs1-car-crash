@@ -8,7 +8,7 @@ namespace CarCrash
 {
     public class Mod : IUserMod
     {
-        public string Name => "车祸 CarCrash 0.1.7";
+        public string Name => "车祸 CarCrash 0.1.9";
         public string Description => "两车真撞上（车身重叠、同一高度、还在互相靠近）才会掷骰子出车祸；分轻微/中等/严重，伤员由人拉到路边，救护车、警车停在路边处理，事故车到时间冒烟消失。频率按真实时间算，默认每小时约 2 起。Ctrl+Shift+K 开面板。";
 
         public void OnEnabled() { Settings.Load(); HarmonyHelper.DoOnHarmonyReady(Patches.Apply); }
@@ -39,6 +39,8 @@ namespace CarCrash
             UIx.Slider(cap, "同地点冷却时长 游戏小时（默认 1）", 0f, 12f, 0.25f, s.CooldownHours, v => { s.CooldownHours = v; Sv(); });
             UIx.Slider(cap, "全城同时事故上限（默认 3）", 1f, 20f, 1f, s.MaxActive, v => { s.MaxActive = v; Sv(); });
             UIx.Check(cap, "只在已买的地块里发生（默认开）", s.OnlyOwnedArea, b => { s.OnlyOwnedArea = b; Sv(); });
+            UIx.Check(cap, "接受别的模组送来的伤亡（默认开：如驾驶任务直升机枪击的伤者/死者、被打坏的车，按车祸同样的流程叫救护车/灵车/警车、坏车冒烟消失；关掉由对方模组自己简化处理）", s.AcceptExternal, b => { s.AcceptExternal = b; Sv(); });
+            UIx.Slider(cap, "外部伤亡同时进行上限（默认 8：单独计数，不占上面的全城同时事故上限；超过时由对方模组自己简化处理）", 1f, 30f, 1f, s.ExtMaxActive, v => { s.ExtMaxActive = v; Sv(); });
             UIx.Slider(cap, "每起事故最长持续 游戏小时（默认 2：到时间伤员回家、死者记在家里）", 0.25f, 12f, 0.25f, s.MaxHours, v => { s.MaxHours = v; Sv(); });
             UIx.Slider(cap, "中等/严重事故车停多久后消失 游戏小时（默认 0.5：冒烟淡出，不派拖车）", 0.1f, 3f, 0.1f, s.WreckHours, v => { s.WreckHours = v; Sv(); });
 
@@ -70,7 +72,7 @@ namespace CarCrash
             UIx.Slider(rs, "在途最长 游戏小时（默认 1.5：超时放弃这辆车，换一辆再派）", 0.25f, 6f, 0.25f, s.EnrouteHours, v => { s.EnrouteHours = v; Sv(); });
             UIx.Slider(rs, "警车到场半径 米（默认 40：开进这个范围就由本模组接管靠边）", 10f, 150f, 5f, s.ArriveRadius, v => { s.ArriveRadius = v; Sv(); });
             UIx.Slider(rs, "救护车接管距离 米（默认 15：离伤员这么近时接管停到路边）", 5f, 60f, 1f, s.AmbStopDist, v => { s.AmbStopDist = v; Sv(); });
-            UIx.Slider(rs, "路线终点离现场超过多少米就地靠边 米（默认 60：救援车开到路线终点一律由本模组接管，不交原版删车；终点比这远就在终点附近靠边，近就开到现场）", 20f, 300f, 10f, s.FarPark, v => { s.FarPark = v; Sv(); });
+            UIx.Slider(rs, "救援车离现场超过多少米算没到 米（默认 60：开到路线终点或被原版改成回站时，比这远就从当前位置重新寻路到现场，人员不下车走过去；近就直接开到伤员旁边靠边）", 20f, 300f, 10f, s.FarPark, v => { s.FarPark = v; Sv(); });
             UIx.Slider(rs, "同一起事故同一种车最多失败几次（默认 3：之后不再派这种车，事件播报里说明）", 1f, 10f, 1f, s.MaxFails, v => { s.MaxFails = v; Sv(); });
             UIx.Slider(rs, "医护到伤员身边后抢救多久 游戏小时（默认 0.1）", 0.02f, 1f, 0.02f, s.TreatHours, v => { s.TreatHours = v; Sv(); });
             UIx.Slider(rs, "全城事故用车上限（默认 12：防止全城的车都挤到一个路口）", 1f, 60f, 1f, s.MaxRescue, v => { s.MaxRescue = v; Sv(); });

@@ -27,6 +27,7 @@ namespace CarCrash
         public uint T, Sent; public Vector3 Goal, Park; public Quaternion ParkRot; public int CarIdx = -1;
         // 0.1.4 诊断：在途时每步记最后位置、离现场最近距离；PathEnd = 开到路线终点（原版会把没目标楼的车删掉，改由本模组接管）
         public bool PathEnd; public float MinDist = 1e9f; public Vector3 LastPos; public uint LastSeen;
+            public int Repaths;   // 0.1.9：被原版改成回站 / 终点太远时，从当前位置重新寻路到现场的次数
     }
     public class Acc
     {
@@ -133,7 +134,7 @@ namespace CarCrash
 
         public static void Reset()
         {
-            Accs.Clear(); NextId = 1; Array.Clear(VRole, 0, VRole.Length); Array.Clear(IRole, 0, IRole.Length); Array.Clear(VObj, 0, VObj.Length);
+            Accs.Clear(); Causes.Clear(); NextId = 1; Array.Clear(VRole, 0, VRole.Length); Array.Clear(IRole, 0, IRole.Length); Array.Clear(VObj, 0, VObj.Length);
             Contacts.Clear(); Crashes.Clear(); Cooldowns.Clear(); PairSeen.Clear();
             PlaySec = 0f; Reschedule();
             TotalContacts = TotalAcc = Injured = Killed = Towed = Faded = DispatchFail = AmbLoaded = WentHome = 0; VehHits = HeldHits = PedHits = 0;

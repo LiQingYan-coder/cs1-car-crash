@@ -89,7 +89,7 @@ namespace CarCrash
             PairSeen[key] = now;
             Contacts.Enqueue(now); TotalContacts++;
             Vector3 mid = (fa.m_position + fb.m_position) * 0.5f;
-            if (Accs.Count >= (int)s.MaxActive || InCooldown(mid)) return;
+            if (Accs.Count - ExtActive() >= (int)s.MaxActive || InCooldown(mid)) return;   // 0.1.8：别的模组送来的伤亡单独计上限（M_Api）
             // 0.1.7：没到排期就不出事故；到点后这次真撞上按接近速度掷骰（门槛 2 及以上必中，最低 10%），出了就重新排期
             if (!Due()) return;
             float slick, fog; Weather(out slick, out fog);

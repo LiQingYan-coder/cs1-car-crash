@@ -152,6 +152,7 @@ namespace CarCrash
                 case 8: __result = "车祸身亡（躺在路边）"; break;
                 default: return;
             }
+            C.Relabel(o, ref __result);   // 0.1.8：外部伤亡（如被直升机枪击）把「车祸」换成原因
             target = InstanceID.Empty;
         }
 

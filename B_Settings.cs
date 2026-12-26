@@ -30,6 +30,9 @@ namespace CarCrash
         public bool SendAmbulance = true, SendPolice = true, PoliceMedium = false;
         // 0.1.7（用户 2026-12-26「统一消失吧，跟拖车、道路养护没关系了」）：不再派拖车，中等/严重事故车停这么久后冒烟消失（旧设置里的 SendTow/NoTowHours/HookHours/TowMeters/TowHours 读档时忽略）
         public float WreckHours = 0.5f;
+        // 0.1.8：别的模组（驾驶任务的警直枪）送来的伤员/死者/坏车（M_Api），单独的同时进行上限
+        public bool AcceptExternal = true;
+        public float ExtMaxActive = 8f;
         public bool OnlyOwnedArea = true;   // 0.1.3（用户 2026-12-25「只发生在我已经买了的地图块里，外边的事别管」）
         public float DispatchDist = 5000f, RetryHours = 0.25f, ArriveRadius = 40f, AmbStopDist = 15f, TreatHours = 0.1f, MaxRescue = 12f, ParkNudge = 1f;
         public float EnrouteHours = 1.5f;

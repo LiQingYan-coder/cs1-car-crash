@@ -72,15 +72,24 @@ namespace CarCrash
                 Vector3 to = r.Goal - f.m_position; bool near = new Vector2(to.x, to.z).sqrMagnitude < rad * rad && Mathf.Abs(to.y) < 8f;
                 float gd = new Vector2(to.x, to.z).magnitude; if (gd < r.MinDist) r.MinDist = gd; r.LastPos = f.m_position; r.LastSeen = now;   // 0.1.4 诊断
                 bool vanillaArrived = (d.m_flags & (Vehicle.Flags.WaitingPath | Vehicle.Flags.Spawned)) == Vehicle.Flags.Spawned && (d.m_flags & Vehicle.Flags.Stopped) != 0 && now - r.Sent > 64;
+                // 0.1.9（用户 2026-12-26「医护人员也别走了，肯定都是出车……哪有医护人员走过去的？」）：0.1.6/0.1.7 日志里救护车/灵车「到了」却停在 300–500 米外，
+                // 恰好是医院/墓地到现场的距离——车半路被原版改成回站（GoingBack），开回站门口才触发路线终点，医护再从那里走过去。
+                // 现在：在途中一发现回站，或路线终点离现场超过 FarPark，就从当前位置重新寻路到现场（RePath）；不再在远处停车让人走过去。
+                bool goingBack = (d.m_flags & Vehicle.Flags.GoingBack) != 0;
+                if (!near && (goingBack || ((r.PathEnd || vanillaArrived) && gd > Settings.I.FarPark)))
+                {
+                    Acc ra; if (!Accs.TryGetValue(VAcc[id], out ra)) { ClearV(id); return false; }
+                    RePath(ra, r, id, ref d, f.m_position, goingBack ? "going_back" : "path_end_far", gd, now);
+                    return false;   // 和原版 InvalidPath 一样在逐帧里重新寻路，这一步交还原版
+                }
                 if (!near && !vanillaArrived && !r.PathEnd) return false;
+                if (!near && gd > Settings.I.FarPark) return false;   // 原版临时停住（排队、红灯）不算到场，接着开
                 Acc a; if (!Accs.TryGetValue(VAcc[id], out a)) { ClearV(id); return false; }
                 Vector3 fw = f.m_rotation * Vector3.forward; Vector3 nearP; float shift;
                 if (r.Kind == 1 || r.Kind == 5) { nearP = a.Curb; shift = 3f; }
                 else if (r.Kind == 0) { nearP = a.Pos; shift = -14f; }
                 else { var car = r.CarIdx >= 0 && r.CarIdx < a.Cars.Count ? a.Cars[r.CarIdx] : null; nearP = car != null && Alive(car.V, car.InfoIdx) ? Singleton<VehicleManager>.instance.m_vehicles.m_buffer[car.V].GetLastFramePosition() : a.Pos; shift = (car != null ? car.Len * 0.5f : 2f) + d.Info.m_generatedInfo.m_size.z * 0.5f + 2f; }
-                // 0.1.4：路线终点离现场太远（多半吸到了隔离带另一侧或旁边的路），就在终点附近靠边，不直线横穿过去；人员下车走过去
-                bool far = !near && gd > Settings.I.FarPark;
-                if (far) { nearP = f.m_position; shift = 0f; CTrace.E("anomaly", $"\"acc\":{a.Id},\"what\":\"path_end_far\",\"kind\":{r.Kind},\"veh\":{id},\"dist\":{CTrace.N(gd)},\"pos\":{CTrace.P(f.m_position)}"); }
+                // 走到这里时车离现场不超过 FarPark（更远的已在上面重新寻路），直接靠边停到伤员/现场旁边
                 if (!CurbSpot(nearP, fw, shift, out r.Park, out r.ParkRot)) { r.Park = f.m_position; r.ParkRot = f.m_rotation; }
                 VRole[id] = 3; role = 3; r.St = 1; r.T = now;
                 CTrace.E("arrive", $"\"acc\":{a.Id},\"kind\":{r.Kind},\"veh\":{id},\"park\":{CTrace.P(r.Park)},\"by\":{(near ? "\"radius\"" : r.PathEnd ? "\"path_end\"" : "\"vanilla_stop\"")},\"dist\":{CTrace.N(gd)},\"min_dist\":{CTrace.N(r.MinDist)},\"minutes\":{CTrace.N((now - r.Sent) / (float)H(1f) * 60f)}");

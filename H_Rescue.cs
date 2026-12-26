@@ -172,6 +172,32 @@ namespace CarCrash
 
         internal static byte PickupKind(Acc a) => a.Dead ? (byte)5 : (byte)1;
 
+        // 0.1.9：救援车在途被原版改成回站，或开到的路线终点离现场太远 → 清掉回站标记，从车当前位置重新寻路到现场。
+        // 在车自己的逐帧前缀里调用（d 就是缓冲区里的这辆车），和原版 InvalidPath 在逐帧里重新寻路是同一种做法。
+        // 超过 MaxFails 次或寻路失败：这辆车交还原版回站，记一次失败，隔 RetryHours 再派别的车；不在远处停车让人员走过去。
+        internal static void RePath(Acc a, Resc r, ushort id, ref Vehicle d, Vector3 pos, string why, float gd, uint now)
+        {
+            var s = Settings.I; r.Repaths++; r.PathEnd = false;
+            bool ok = false;
+            if (r.Repaths <= (int)s.MaxFails)
+            {
+                d.m_flags &= ~(Vehicle.Flags.GoingBack | Vehicle.Flags.WaitingTarget | Vehicle.Flags.Stopped);
+                try
+                {
+                    if (sp7 == null) foreach (var m in typeof(CarAI).GetMethods(BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public)) if (m.Name == "StartPathFind" && m.GetParameters().Length == 7) sp7 = m;
+                    var args = new object[] { id, d, pos, r.Goal, true, true, false };
+                    ok = (bool)sp7.Invoke(d.Info.m_vehicleAI, args);
+                    d = (Vehicle)args[1];
+                }
+                catch (Exception e) { if (errs++ < 10) Debug.LogWarning("[CarCrash] 重新寻路失败: " + e.Message); ok = false; }
+            }
+            CTrace.E("anomaly", $"\"acc\":{a.Id},\"what\":\"repath\",\"why\":{CTrace.S(why)},\"kind\":{r.Kind},\"veh\":{id},\"dist\":{CTrace.N(gd)},\"pos\":{CTrace.P(pos)},\"n\":{r.Repaths},\"ok\":{(ok ? "true" : "false")}");
+            if (ok) return;
+            SendBack(r, "重新寻路失败，换一辆"); DispatchFail++; Fail(a, r.Kind);
+            if (r.Kind == 0) a.NextPol = now + H(s.RetryHours); else a.NextAmb = now + H(s.RetryHours);
+            Log($"「{a.Where}」的{KindName(r.Kind)}开不到现场，稍后换一辆再派", a.Pos, EvGray, 0, id);
+        }
+
         static void StepPolice(Acc a, uint now)
         {
             var s = Settings.I;
