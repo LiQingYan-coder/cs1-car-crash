@@ -95,11 +95,35 @@ namespace CarCrash
             SmokeFx = Pick("Factory Smoke Small", "Dust Marker 01");
             FadeFx = Pick("Prop Bulldoze Effect", "Road Bulldoze Effect");
             Debug.Log($"[CarCrash] 特效：撞击={(ImpactFx != null ? ImpactFx.name : "无")} 冒烟={(SmokeFx != null ? SmokeFx.name : "无")} 淡出={(FadeFx != null ? FadeFx.name : "无")}");
+            lock (silent) silent.Clear();
+            foreach (var fx in new[] { ImpactFx, SmokeFx, FadeFx })
+            {
+                if (fx == null) continue; var parts = new List<EffectInfo>(); Leaves(fx, parts, 0);
+                lock (silent) silent[fx] = parts;
+                var names = new List<string>(); foreach (var p in parts) names.Add(p.name + "(" + p.GetType().Name + ")");
+                Debug.Log($"[CarCrash] 特效「{fx.name}」去掉原版声音后只放：{string.Join("、", names.ToArray())}");
+            }
+        }
+        // 0.1.5（用户 2026-12-26「用的是拆除建筑的声音」）：原版拆除特效是 MultiEffect，里面带一个 SoundEffect（拆除声）。
+        // 只放其中的画面子特效（粒子等），声音一律由本模组自己的音效负责。
+        static readonly Dictionary<EffectInfo, List<EffectInfo>> silent = new Dictionary<EffectInfo, List<EffectInfo>>();
+        static void Leaves(EffectInfo fx, List<EffectInfo> outList, int depth)
+        {
+            if (fx == null || depth > 6 || fx is SoundEffect) return;
+            var m = fx as MultiEffect;
+            if (m == null) { outList.Add(fx); return; }
+            if (m.m_effects != null) foreach (var s in m.m_effects) Leaves(s.m_effect, outList, depth + 1);
         }
         internal static void Effect(EffectInfo fx, Vector3 pos, float mag)
         {
             if (fx == null || !Settings.I.Effects) return;
-            try { Singleton<EffectManager>.instance.DispatchEffect(fx, InstanceID.Empty, new EffectInfo.SpawnArea(pos, Vector3.up, 3f), Vector3.zero, 0f, mag, Singleton<AudioManager>.instance.DefaultGroup); }
+            try
+            {
+                List<EffectInfo> parts;
+                lock (silent) { if (!silent.TryGetValue(fx, out parts)) { parts = new List<EffectInfo>(); Leaves(fx, parts, 0); silent[fx] = parts; } }
+                foreach (var p in parts)
+                    Singleton<EffectManager>.instance.DispatchEffect(p, InstanceID.Empty, new EffectInfo.SpawnArea(pos, Vector3.up, 3f), Vector3.zero, 0f, mag, Singleton<AudioManager>.instance.DefaultGroup);
+            }
             catch (Exception e) { if (errs++ < 10) Debug.LogWarning("[CarCrash] 特效失败: " + e.Message); }
         }
 

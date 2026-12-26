@@ -8,7 +8,7 @@ namespace CarCrash
 {
     public class Mod : IUserMod
     {
-        public string Name => "车祸 CarCrash 0.1.4";
+        public string Name => "车祸 CarCrash 0.1.5";
         public string Description => "两车真撞上（车身重叠、同一高度、还在互相靠近）才会掷骰子出车祸；分轻微/中等/严重，伤员由人拉到路边，救护车、警车、道路养护拖车都停在路边处理。Ctrl+Shift+K 开面板。";
 
         public void OnEnabled() { Settings.Load(); HarmonyHelper.DoOnHarmonyReady(Patches.Apply); }
@@ -92,11 +92,12 @@ namespace CarCrash
             UIx.Check(fb, "面板事件播报（默认开；点一条跳过去）", s.Feed, b => { s.Feed = b; Sv(); });
             UIx.Check(fb, "严重事故发推特小鸟（默认关：消息会跟存档一起保存，禁用本模组后读这种存档有风险，存档前本模组会尽量删掉自己的消息）", s.Chirp, b => { s.Chirp = b; Sv(); });
             UIx.Check(fb, "出事自动跳镜头（默认关）", s.AutoJump, b => { s.AutoJump = b; Sv(); });
-            UIx.Check(fb, "撞击音效（默认开）", s.Sound, b => { s.Sound = b; Sv(); });
+            UIx.Check(fb, "撞击音效（默认开；急刹、撞击、碎玻璃，真实录音）", s.Sound, b => { s.Sound = b; Sv(); });
             UIx.Slider(fb, "音量（默认 0.6）", 0f, 1f, 0.05f, s.Volume, v => { s.Volume = v; Sv(); });
-            UIx.Slider(fb, "能听到的距离 米（默认 500，从镜头看着的地面点算）", 50f, 2000f, 50f, s.SoundDistance, v => { s.SoundDistance = v; Sv(); });
-            UIx.Slider(fb, "两次撞击声最短间隔 秒（默认 1.5）", 0.2f, 10f, 0.1f, s.SoundGap, v => { s.SoundGap = v; Sv(); });
-            UIx.Check(fb, "原版特效：撞击扬尘、冒烟、淡出（默认开）", s.Effects, b => { s.Effects = b; Sv(); });
+            UIx.Slider(fb, "能听到的距离 米（默认 500；近看时只听画面里的）", 50f, 2000f, 50f, s.SoundDistance, v => { s.SoundDistance = v; Sv(); });
+            UIx.Slider(fb, "镜头拉远多少米后听不到（默认 700）", 100f, 3000f, 50f, s.SoundMaxZoom, v => { s.SoundMaxZoom = v; Sv(); });
+            UIx.Slider(fb, "两次撞击声最短间隔 秒（默认 0.8）", 0.2f, 10f, 0.1f, s.SoundGap, v => { s.SoundGap = v; Sv(); });
+            UIx.Check(fb, "原版特效：撞击扬尘、冒烟、淡出（默认开；只要画面，不放原版声音）", s.Effects, b => { s.Effects = b; Sv(); });
             UIx.Slider(fb, "事故车冒烟间隔 游戏小时（默认 0.1）", 0.02f, 1f, 0.02f, s.SmokeHours, v => { s.SmokeHours = v; Sv(); });
 
             var tl = H(5).AddGroup("工具与诊断");

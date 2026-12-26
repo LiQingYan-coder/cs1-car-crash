@@ -34,7 +34,9 @@ namespace CarCrash
         public float SlideMax = 2f, FarPark = 60f, MaxFails = 3f;
         // —— 反馈 ——
         public bool Rings = true, Labels = true, Feed = true, Chirp = false, AutoJump = false, Sound = true, Effects = true, Trace = true, DiagLog = true;
-        public float RingSize = 12f, LabelMax = 30f, LabelDistance = 800f, Volume = 0.6f, SoundDistance = 500f, SoundGap = 1.5f, SmokeHours = 0.1f;
+        public float RingSize = 12f, LabelMax = 30f, LabelDistance = 800f, Volume = 0.6f, SoundDistance = 500f, SoundGap = 0.8f, SmokeHours = 0.1f;
+        // 0.1.5（用户 2026-12-26「视角拉很远时不能所有碰撞都出声，专注某个区域才听得到」）：镜头拉远超过这个距离就听不到；近处只听得到大致在画面里的
+        public float SoundMaxZoom = 700f;
         // —— 面板（运行时状态，不上设置页）——
         public bool PanelCollapsed = false;
         public float PanelX = 80f, PanelY = 140f, PanelW = 380f, PanelH = 560f;
@@ -47,11 +49,12 @@ namespace CarCrash
             catch (Exception e) { Debug.LogWarning("[CarCrash] 读设置失败，用默认值: " + e.Message); I = new Settings(); }
             Migrate();
         }
-        const int CurrentVersion = 1;
+        const int CurrentVersion = 2;
         // 以后改默认值时在这里登记「旧默认 → 新默认」：用户没动过（还等于旧默认）的才换
         static void Migrate()
         {
             var s = I; if (s.SettingsVersion >= CurrentVersion) return;
+            if (s.SettingsVersion < 2 && Mathf.Approximately(s.SoundGap, 1.5f)) s.SoundGap = 0.8f;   // 0.1.5：只有近看时才出声，间隔可以短些
             s.SettingsVersion = CurrentVersion; Save();
         }
         public static void Save()

@@ -216,7 +216,7 @@ namespace CarCrash
             acc.NextPol = now + 64; acc.NextTow = now + 128; acc.NextSmoke = now + 32;
             Accs[acc.Id] = acc; TotalAcc++; Crashes.Enqueue(now);
             Cooldowns.Add(new Vector4(mid.x, mid.y, mid.z, now + H(s.CooldownHours)));
-            Effect(ImpactFx, mid, 1f); Sound(0, mid); Sound(1, mid);
+            Effect(ImpactFx, mid, 1f); Sound(lv, mid);
             string who = acc.Victim != 0 ? (acc.Dead ? "，司机" + CName(acc.Victim) + "当场死亡" : "，司机" + CName(acc.Victim) + "受伤") : "";
             Log($"「{acc.Where}」发生{LevelName(lv)}车祸（接近 {kmh:0} km/h{(manual ? "，手动" : "")}）{who}", mid, LevelColor(lv), 0, a);
             CTrace.E("crash", $"\"acc\":{acc.Id},\"lv\":{lv},\"kmh\":{CTrace.N(kmh)},\"cars\":[{a},{b}],\"victim\":{acc.Victim},\"victim_name\":{CTrace.S(CName(acc.Victim))},\"dead\":{(acc.Dead ? "true" : "false")},\"pos\":{CTrace.P(mid)},\"where\":{CTrace.S(acc.Where)},\"manual\":{(manual ? "true" : "false")}" + "," + geom + (extra.Length > 0 ? "," + extra : ""));

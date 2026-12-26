@@ -1,0 +1,27 @@
+CarCrash sound effects / 车祸音效来源（均为截取片段，转为 22050Hz 单声道）
+
+- tinyworlds, "Glass Break", CC0, https://opengameart.org/content/glass-break
+- qubodup, "Crash Collision", CC0, https://opengameart.org/content/crash-collision
+- qubodup, "Car tire squeal skid loop", CC-BY 3.0, https://opengameart.org/content/car-tire-squeal-skid-loop
+- qubodup, "Car Tire Skid Squealing", CC-BY 3.0, https://opengameart.org/content/car-tire-skid-squealing
+- rubberduck, "75 CC0 breaking / falling / hit sfx", CC0, https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx
+
+CC-BY 3.0 sounds by qubodup are used with attribution (https://creativecommons.org/licenses/by/3.0/).
+
+Files:
+  skid_01.wav  <- tires_squal_loop.wav @ 0.0s, 0.9s
+  skid_02.wav  <- tires_squal_loop.wav @ 1.0s, 0.7s
+  skid_03.wav  <- tires_squal_loop.wav @ 1.8s, 1.1s
+  skid_04.wav  <- x_carskid/carskid/skid-piece-fadeinout.wav @ 0.0s, 0.25s
+  skid_05.wav  <- x_carskid/carskid/skid-loop.wav @ 0.1s, 0.8s
+  hit_01.wav  <- qubodup-crash.ogg @ 0.0s, 0.584s
+  hit_02.wav  <- x_sfx_breaking_and_falling/bfh1_metal_hit_01.ogg @ 0.0s, 0.238s
+  hit_03.wav  <- x_sfx_breaking_and_falling/bfh1_metal_hit_02.ogg @ 0.0s, 0.55s
+  hit_04.wav  <- x_sfx_breaking_and_falling/bfh1_metal_hit_03.ogg @ 0.022s, 0.438s
+  hit_05.wav  <- x_sfx_breaking_and_falling/bfh1_metal_hit_05.ogg @ 0.0s, 0.33s
+  hit_06.wav  <- x_sfx_breaking_and_falling/bfh1_metal_falling_01.ogg @ 0.162s, 0.999s
+  hit_07.wav  <- x_sfx_breaking_and_falling/bfh1_hit_01.ogg @ 0.0s, 0.729s
+  glass_01.wav  <- glass_breaking.wav @ 0.03s, 1.279s
+  glass_02.wav  <- x_sfx_breaking_and_falling/bfh1_glass_breaking_01.ogg @ 0.001s, 0.76s
+  glass_03.wav  <- x_sfx_breaking_and_falling/bfh1_glass_breaking_03.ogg @ 0.0s, 0.776s
+  glass_04.wav  <- x_sfx_breaking_and_falling/bfh1_glass_breaking_05.ogg @ 0.0s, 0.438s

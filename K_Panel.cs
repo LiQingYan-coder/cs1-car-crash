@@ -23,7 +23,7 @@ namespace CarCrash
         {
             if (inst == null) return;
             foreach (var t in inst.tags) if (t != null) UnityEngine.Object.Destroy(t.gameObject);
-            if (inst.src != null) UnityEngine.Object.Destroy(inst.src.gameObject);
+            foreach (var s in inst.srcs) if (s != null) UnityEngine.Object.Destroy(s.gameObject);
             UnityEngine.Object.Destroy(inst.gameObject); inst = null;
         }
         public static void Toggle() { if (inst != null) inst.isVisible = !inst.isVisible; }
@@ -37,7 +37,7 @@ namespace CarCrash
             relativePosition = new Vector3(Settings.I.PanelX, Settings.I.PanelY);
             dragHandle = AddUIComponent<UIDragHandle>(); dragHandle.relativePosition = Vector3.zero; dragHandle.target = this;
             dragHandle.eventMouseUp += (c, p) => { ClampOnScreen(); Settings.I.PanelX = relativePosition.x; Settings.I.PanelY = relativePosition.y; Settings.Save(); };
-            var title = AddUIComponent<UILabel>(); title.isInteractive = false; title.text = "车祸 0.1.4"; title.textScale = 1.1f; title.relativePosition = new Vector3(12, 10);
+            var title = AddUIComponent<UILabel>(); title.isInteractive = false; title.text = "车祸 0.1.5"; title.textScale = 1.1f; title.relativePosition = new Vector3(12, 10);
             fixedParts.Add(dragHandle); fixedParts.Add(title);
             collapseBtn = AddUIComponent<UIButton>(); collapseBtn.width = 28; collapseBtn.height = 26; collapseBtn.tooltip = "折叠 / 展开面板";
             collapseBtn.normalBgSprite = "ButtonMenu"; collapseBtn.hoveredBgSprite = "ButtonMenuHovered"; collapseBtn.pressedBgSprite = "ButtonMenuPressed";
@@ -119,8 +119,23 @@ namespace CarCrash
         {
             var cm = Singleton<CitizenManager>.instance; if (c == 0) return false; ushort i = cm.m_citizens.m_buffer[c].m_instance;
             if (i == 0 || (cm.m_instances.m_buffer[i].m_flags & CitizenInstance.Flags.Created) == 0 || cm.m_instances.m_buffer[i].m_citizen != c) return false;
+            // 0.1.5 #?：躺着的人（伤员/死者，朝向是竖起来的）不能让镜头跟随。CameraController.UpdateTargetPosition 用
+            // Mathf.Asin((目标朝向*forward).y) 算俯仰，平躺时 y≈1，浮点略超 1 就得 NaN，镜头角度变 NaN 后游戏卡死。只跳到坐标。
+            if (Lying(i)) { GoPos(cm.m_instances.m_buffer[i].GetLastFramePosition()); Debug.Log($"[CarCrash] 跳转：市民 {c}「{C.CName(c)}」躺着，只跳坐标不跟随"); return true; }
             var id = InstanceID.Empty; id.Citizen = c; ToolsModifierControl.cameraController.SetTarget(id, cm.m_instances.m_buffer[i].GetLastFramePosition(), true);
             Debug.Log($"[CarCrash] 跳转：市民 {c}「{C.CName(c)}」（实体 {i}）"); return true;
+        }
+        static bool Lying(ushort inst) { byte r = C.IRole[inst]; return r == 1 || r == 2 || r == 8; }
+        // 镜头已经在跟某人（原版信息面板的「跟随」按钮、或跟着时人倒下）而他现在躺着 → 改成停在原地，免得 NaN 卡死
+        static void GuardCameraTarget()
+        {
+            var cc = ToolsModifierControl.cameraController; if (cc == null) return;
+            var t = cc.GetTarget(); if (t.IsEmpty) return;
+            var cm = Singleton<CitizenManager>.instance; ushort i = t.CitizenInstance;
+            if (i == 0 && t.Citizen != 0) i = cm.m_citizens.m_buffer[t.Citizen].m_instance;
+            if (i == 0 || (cm.m_instances.m_buffer[i].m_flags & CitizenInstance.Flags.Created) == 0 || !Lying(i) || cm.m_instances.m_buffer[i].m_citizen != C.ICit[i]) return;
+            GoPos(cm.m_instances.m_buffer[i].GetLastFramePosition());
+            Debug.Log($"[CarCrash] 镜头在跟随躺着的人（实体 {i}），改为停在原地");
         }
         static bool FollowVehicle(ushort v, ushort info)
         {
@@ -164,6 +179,7 @@ namespace CarCrash
             if (resize != null) { resize.Update(out done); if (done) { Settings.I.PanelW = width; Settings.I.PanelH = height; Settings.Save(); } }
             try { PlaySounds(); } catch (Exception e) { if (err++ < 3) Debug.LogWarning("[CarCrash] 音效异常: " + e.Message); }
             try { UpdateTags(); } catch (Exception e) { if (err++ < 3) Debug.LogWarning("[CarCrash] 标签异常: " + e.Message); }
+            try { GuardCameraTarget(); } catch (Exception e) { if (err++ < 3) Debug.LogWarning("[CarCrash] 镜头保护异常: " + e.Message); }
             if (C.JumpReq) { C.JumpReq = false; if (!FollowVehicle(C.JumpVeh, Singleton<VehicleManager>.instance.m_vehicles.m_buffer[C.JumpVeh].m_infoIndex)) GoPos(C.JumpPos); }
             if (Time.realtimeSinceStartup < next) return;
             next = Time.realtimeSinceStartup + 0.5f;
@@ -188,39 +204,119 @@ namespace CarCrash
             }
         }
 
-        // ---- 音效：合成「砰」+ 短促金属声（不用快速颤音）；每类单独限频 ----
-        AudioSource src; AudioClip[] clips; readonly float[] nextByKind = new float[2];
+        // ---- 音效（0.1.5，用户 2026-12-26「别用原版拆除声，找真实的急刹、撞击声，多找几个」）----
+        // 真实录音放在模组目录 Sounds\：skid_*.wav 急刹、hit_*.wav 撞击、glass_*.wav 碎玻璃（来源与许可见 Sounds\CREDITS.txt）；
+        // 每次随机挑一条，按等级组合：先急刹，约 0.3 秒后撞上，中等以上加碎玻璃，严重再补一声。文件缺了就退回合成音。
+        // 只在镜头拉近时出声（用户：「专注到某一个区域的时候才能听到」）：镜头距离超过「拉远多少米后听不到」就静音；
+        // 近看时能听到的半径跟着镜头距离缩小（约等于画面范围），画面外远处的事故不出声。
+        readonly List<AudioSource> srcs = new List<AudioSource>(); int srcNext; bool clipsLoaded;
+        readonly List<AudioClip> skid = new List<AudioClip>(), hit = new List<AudioClip>(), glass = new List<AudioClip>();
+        AudioClip synthHit;
+        struct Pending { public float At; public AudioClip Clip; public float Vol, Pan; }
+        readonly List<Pending> pending = new List<Pending>();
+        readonly System.Random srng = new System.Random();
+        float nextSound;
         static AudioClip Make(string name, float secs, Func<float, float> wave)
         {
             int rate = 22050, n = (int)(rate * secs); var d = new float[n];
             for (int i = 0; i < n; i++) d[i] = Mathf.Clamp(wave(i / (float)rate), -1f, 1f);
             var c = AudioClip.Create(name, n, 1, rate, false); c.SetData(d, 0); return c;
         }
+        // 只认 PCM 16 位 WAV（Sounds 里的文件由事项脚本 scripts\carcrash_sounds.py 统一转成 22050Hz 单声道 16 位）
+        static AudioClip LoadWav(string path)
+        {
+            var b = System.IO.File.ReadAllBytes(path);
+            if (b.Length < 44 || b[0] != 'R' || b[1] != 'I' || b[2] != 'F' || b[3] != 'F' || b[8] != 'W' || b[9] != 'A' || b[10] != 'V' || b[11] != 'E') return null;
+            int pos = 12, ch = 0, rate = 0, bits = 0, fmt = 0, dataAt = -1, dataLen = 0;
+            while (pos + 8 <= b.Length)
+            {
+                string id = System.Text.Encoding.ASCII.GetString(b, pos, 4); int len = BitConverter.ToInt32(b, pos + 4); int body = pos + 8;
+                if (len < 0 || body + len > b.Length) len = b.Length - body;
+                if (id == "fmt ") { fmt = BitConverter.ToInt16(b, body); ch = BitConverter.ToInt16(b, body + 2); rate = BitConverter.ToInt32(b, body + 4); bits = BitConverter.ToInt16(b, body + 14); }
+                else if (id == "data") { dataAt = body; dataLen = len; break; }
+                pos = body + len + (len & 1);
+            }
+            if (fmt != 1 || bits != 16 || ch < 1 || rate < 8000 || dataAt < 0) return null;
+            int frames = dataLen / (2 * ch); if (frames <= 0) return null;
+            var d = new float[frames];
+            for (int i = 0; i < frames; i++)
+            {
+                float s = 0; for (int c = 0; c < ch; c++) s += BitConverter.ToInt16(b, dataAt + (i * ch + c) * 2) / 32768f;
+                d[i] = s / ch;
+            }
+            var clip = AudioClip.Create(System.IO.Path.GetFileNameWithoutExtension(path), frames, 1, rate, false); clip.SetData(d, 0); return clip;
+        }
+        static string ModDir()
+        {
+            try { foreach (var pi in ColossalFramework.Plugins.PluginManager.instance.GetPluginsInfo()) { try { if (pi != null && pi.userModInstance is Mod) return pi.modPath; } catch { } } } catch { }
+            return null;
+        }
+        void LoadClips()
+        {
+            clipsLoaded = true;
+            var rng = new System.Random(11); Func<float> noise = () => (float)(rng.NextDouble() * 2 - 1);
+            synthHit = Make("crash", 0.5f, t => (0.8f * Mathf.Sin(2 * Mathf.PI * 70f * t) * Mathf.Exp(-t * 10f)) + 0.7f * noise() * Mathf.Exp(-t * 22f));
+            string dir = ModDir(); string sd = dir != null ? System.IO.Path.Combine(dir, "Sounds") : null;
+            if (sd == null || !System.IO.Directory.Exists(sd)) { Debug.LogWarning("[CarCrash] 没找到 Sounds 目录（" + (sd ?? "模组目录未知") + "），用合成音"); return; }
+            foreach (var f in System.IO.Directory.GetFiles(sd, "*.wav"))
+            {
+                try
+                {
+                    var c = LoadWav(f); if (c == null) { Debug.LogWarning("[CarCrash] 音效文件格式不对，跳过：" + f); continue; }
+                    string n = System.IO.Path.GetFileName(f).ToLowerInvariant();
+                    if (n.StartsWith("skid_")) skid.Add(c); else if (n.StartsWith("hit_")) hit.Add(c); else if (n.StartsWith("glass_")) glass.Add(c);
+                }
+                catch (Exception e) { Debug.LogWarning("[CarCrash] 读音效失败 " + f + "：" + e.Message); }
+            }
+            Debug.Log($"[CarCrash] 音效：急刹 {skid.Count} 条、撞击 {hit.Count} 条、碎玻璃 {glass.Count} 条（{sd}）");
+        }
+        AudioClip Pick(List<AudioClip> l) { return l.Count == 0 ? null : l[srng.Next(l.Count)]; }
+        void Queue(float at, AudioClip clip, float vol, float pan) { if (clip != null && vol >= 0.02f) pending.Add(new Pending { At = at, Clip = clip, Vol = Mathf.Clamp01(vol), Pan = pan }); }
         void PlaySounds()
         {
             C.Snd[] q; lock (C.UiLock) { q = C.Sounds.ToArray(); C.Sounds.Clear(); }
-            if (q.Length == 0 || !Settings.I.Sound) return;
-            if (src == null)
+            float now = Time.realtimeSinceStartup;
+            if (!Settings.I.Sound) { pending.Clear(); return; }
+            if (q.Length > 0)
             {
-                var go = new GameObject("CarCrashAudio"); src = go.AddComponent<AudioSource>(); src.spatialBlend = 0f; src.playOnAwake = false;
-                var rng = new System.Random(11); Func<float> noise = () => (float)(rng.NextDouble() * 2 - 1);
-                clips = new[] {
-                    Make("crash", 0.5f, t => (0.8f * Mathf.Sin(2 * Mathf.PI * 70f * t) * Mathf.Exp(-t * 10f)) + 0.7f * noise() * Mathf.Exp(-t * 22f)),
-                    Make("metal", 0.6f, t => { float e = Mathf.Exp(-t * 9f); return e * (0.3f * Mathf.Sin(2 * Mathf.PI * 850f * t) + 0.22f * Mathf.Sin(2 * Mathf.PI * 1370f * t) + 0.15f * Mathf.Sin(2 * Mathf.PI * 2210f * t)) + 0.2f * noise() * Mathf.Exp(-t * 40f); }) };
+                if (!clipsLoaded) LoadClips();
+                var cam = Camera.main; var cc = ToolsModifierControl.cameraController;
+                if (cam != null)
+                {
+                    Vector3 focus = cc != null ? cc.m_currentPosition : cam.transform.position;
+                    float zoom = cc != null ? cc.m_currentSize : 0f, maxZoom = Mathf.Max(50f, Settings.I.SoundMaxZoom);
+                    // 拉远到 maxZoom 就听不到；拉到一半以内是全音量
+                    float kz = Mathf.Clamp01(2f * (1f - zoom / maxZoom));
+                    // 近看时只听画面附近：半径 ≈ 镜头距离 × 1.2，最少 80 米，最多「能听到的距离」
+                    float radius = Mathf.Min(Settings.I.SoundDistance, Mathf.Max(80f, zoom * 1.2f));
+                    foreach (var e in q)
+                    {
+                        if (kz <= 0f || now < nextSound) break;
+                        Vector3 dv = e.Pos - focus; dv.y = 0; float d = dv.magnitude; if (d > radius) continue;
+                        float k = 1f - d / radius; float vol = Settings.I.Volume * kz * (0.25f + 0.75f * k * k);
+                        Vector3 sp = cam.WorldToScreenPoint(e.Pos); float pan = sp.z > 0 ? Mathf.Clamp((sp.x / Screen.width - 0.5f) * 1.6f, -0.8f, 0.8f) : 0f;
+                        int lv = Mathf.Clamp(e.Kind, 0, 2);
+                        float hitAt = now + 0.22f + (float)srng.NextDouble() * 0.15f;
+                        Queue(now, Pick(skid), vol * (0.55f + 0.1f * lv), pan);
+                        Queue(hitAt, hit.Count > 0 ? Pick(hit) : synthHit, vol * (0.65f + 0.17f * lv), pan);
+                        if (lv >= 1) Queue(hitAt + 0.04f, Pick(glass), vol * (0.45f + 0.15f * lv), pan);
+                        if (lv >= 2) Queue(hitAt + 0.16f + (float)srng.NextDouble() * 0.1f, Pick(hit), vol * 0.7f, pan);
+                        nextSound = now + Settings.I.SoundGap;
+                    }
+                }
             }
-            var cam = Camera.main; var cc = ToolsModifierControl.cameraController; if (cam == null) return;
-            Vector3 focus = cc != null ? cc.m_currentPosition : cam.transform.position;
-            foreach (var e in q)
+            for (int i = pending.Count - 1; i >= 0; i--)
             {
-                if (e.Kind < 0 || e.Kind > 1 || Time.realtimeSinceStartup < nextByKind[e.Kind]) continue;
-                Vector3 dv = e.Pos - focus; dv.y = 0; float d = dv.magnitude; if (d > Settings.I.SoundDistance) continue;
-                float k = 1f - d / Settings.I.SoundDistance; float vol = Settings.I.Volume * k * k; if (vol < 0.02f) continue;
-                Vector3 sp = cam.WorldToScreenPoint(e.Pos); src.panStereo = sp.z > 0 ? Mathf.Clamp((sp.x / Screen.width - 0.5f) * 1.6f, -0.8f, 0.8f) : 0f;
-                src.PlayOneShot(clips[e.Kind], vol);
-                nextByKind[e.Kind] = Time.realtimeSinceStartup + Settings.I.SoundGap;
+                if (now < pending[i].At) continue;
+                var pd = pending[i]; pending.RemoveAt(i);
+                var s = NextSrc(); s.panStereo = pd.Pan; s.PlayOneShot(pd.Clip, pd.Vol);
             }
         }
-
+        AudioSource NextSrc()
+        {
+            if (srcs.Count < 6) { var go = new GameObject("CarCrashAudio" + srcs.Count); var s = go.AddComponent<AudioSource>(); s.spatialBlend = 0f; s.playOnAwake = false; srcs.Add(s); return s; }
+            srcNext = (srcNext + 1) % srcs.Count; return srcs[srcNext];
+        }
         // ---- 头顶标签：按市民 ID 取名；标签池复用、同字近距去重、数量和距离上限 ----
         readonly List<UILabel> tags = new List<UILabel>(); int used; readonly List<KeyValuePair<string, Vector3>> shown = new List<KeyValuePair<string, Vector3>>();
         void Tag(Vector3 world, string text, Color col, Camera cam, UIView view, float ratio, Vector3 camPos)

@@ -111,7 +111,7 @@ namespace CarCrash
             var e = new Ev { Text = text, When = Clock(), Pos = pos, Col = col, Cit = cit, Veh = veh, VehInfo = veh != 0 ? Singleton<VehicleManager>.instance.m_vehicles.m_buffer[veh].m_infoIndex : (ushort)0 };
             lock (UiLock) { Events.Add(e); if (Events.Count > 60) Events.RemoveAt(0); }
         }
-        public struct Snd { public int Kind; public Vector3 Pos; }   // 0 撞击 1 金属声
+        public struct Snd { public int Kind; public Vector3 Pos; }   // 0.1.5 起 Kind = 事故等级（0 轻微 1 中等 2 严重），面板按等级配急刹/撞击/碎玻璃
         internal static readonly List<Snd> Sounds = new List<Snd>();
         internal static void Sound(int kind, Vector3 pos) { if (!Settings.I.Sound) return; lock (UiLock) { if (Sounds.Count < 20) Sounds.Add(new Snd { Kind = kind, Pos = pos }); } }
         internal static volatile bool JumpReq; internal static Vector3 JumpPos; internal static uint JumpCit; internal static ushort JumpVeh;
