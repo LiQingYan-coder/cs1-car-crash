@@ -128,10 +128,70 @@ namespace CarCrash
             return 0;
         }
 
+        // ---- 0.1.4 诊断：车此刻在路线上的路段和车道（PathUnit.GetPosition，反编译 371059；Position.m_segment/m_lane 370971）----
+        internal static void PathPos(ref Vehicle d, out ushort seg, out byte lane)
+        {
+            seg = 0; lane = 0;
+            try
+            {
+                if (d.m_path == 0) return;
+                PathUnit.Position p;
+                if (Singleton<PathManager>.instance.m_pathUnits.m_buffer[d.m_path].GetPosition(d.m_pathPositionIndex >> 1, out p)) { seg = p.m_segment; lane = p.m_lane; }
+            }
+            catch { seg = 0; lane = 0; }
+        }
+
+        static string CarJson(ushort v)
+        {
+            var vs = Singleton<VehicleManager>.instance.m_vehicles.m_buffer; var info = vs[v].Info; var f = vs[v].GetLastFrameData(); var sz = info.m_generatedInfo.m_size;
+            ushort seg; byte lane; PathPos(ref vs[v], out seg, out lane);
+            Vector3 fw = f.m_rotation * Vector3.forward; float hd = Mathf.Atan2(fw.x, fw.z) * Mathf.Rad2Deg;
+            return "{\"v\":" + v + ",\"info\":" + CTrace.S(info.name) + ",\"ai\":" + CTrace.S(info.m_vehicleAI != null ? info.m_vehicleAI.GetType().Name : "") + ",\"len\":" + CTrace.N(sz.z) + ",\"wid\":" + CTrace.N(sz.x)
+                 + ",\"kmh\":" + CTrace.N(new Vector2(f.m_velocity.x, f.m_velocity.z).magnitude * KmhPerUnit) + ",\"head\":" + CTrace.N(hd) + ",\"seg\":" + seg + ",\"lane\":" + lane
+                 + ",\"road\":" + CTrace.S(seg != 0 ? SegName(seg) : "") + ",\"pos\":" + CTrace.P(f.m_position) + ",\"y\":" + CTrace.N(f.m_position.y) + "}";
+        }
+
+        // 两车关系：中心距离、车身中心线最近距离（判定用的就是它）与门槛、横向距离（对方偏离我车头方向的距离）、朝向夹角、是否同一路段/相邻路段
+        static string CrashGeom(ushort a, ushort b)
+        {
+            try
+            {
+                var vs = Singleton<VehicleManager>.instance.m_vehicles.m_buffer; var segs = Singleton<NetManager>.instance.m_segments.m_buffer;
+                var fa = vs[a].GetLastFrameData(); var fb = vs[b].GetLastFrameData();
+                Vector3 d = fb.m_position - fa.m_position; d.y = 0;
+                float u, t; float gap = Mathf.Sqrt(vs[a].m_segment.DistanceSqr(vs[b].m_segment, out u, out t));
+                Vector3 sa = vs[a].Info.m_generatedInfo.m_size, sb = vs[b].Info.m_generatedInfo.m_size;
+                float thr = (sa.x + sb.x) * 0.5f * Settings.I.OverlapPct / 100f;
+                Vector3 fwa = fa.m_rotation * Vector3.forward; fwa.y = 0; if (fwa.sqrMagnitude < 1e-4f) fwa = Vector3.forward; fwa.Normalize();
+                Vector3 fwb = fb.m_rotation * Vector3.forward; fwb.y = 0; if (fwb.sqrMagnitude < 1e-4f) fwb = Vector3.forward; fwb.Normalize();
+                float lateral = Mathf.Abs(fwa.x * d.z - fwa.z * d.x), along = Vector3.Dot(fwa, d), ang = Vector3.Angle(fwa, fwb);
+                ushort sgA, sgB; byte la, lb; PathPos(ref vs[a], out sgA, out la); PathPos(ref vs[b], out sgB, out lb);
+                bool same = sgA != 0 && sgA == sgB;
+                ushort node = 0;
+                if (!same && sgA != 0 && sgB != 0)
+                {
+                    ushort a0 = segs[sgA].m_startNode, a1 = segs[sgA].m_endNode, b0 = segs[sgB].m_startNode, b1 = segs[sgB].m_endNode;
+                    node = (a0 == b0 || a0 == b1) ? a0 : (a1 == b0 || a1 == b1) ? a1 : (ushort)0;
+                }
+                string rel = ang < 35f ? "同向" : ang > 145f ? "对向" : "交叉";
+                string where = same ? "同一路段" : node != 0 ? "相邻路段（路口）" : (sgA == 0 || sgB == 0) ? "路段未知" : "不相连的两条路段";
+                return "\"geom\":{\"dist\":" + CTrace.N(d.magnitude) + ",\"body_gap\":" + CTrace.N(gap) + ",\"thr\":" + CTrace.N(thr) + ",\"lateral\":" + CTrace.N(lateral) + ",\"along\":" + CTrace.N(along)
+                     + ",\"angle\":" + CTrace.N(ang) + ",\"dy\":" + CTrace.N(fb.m_position.y - fa.m_position.y) + ",\"same_seg\":" + (same ? "true" : "false") + ",\"shared_node\":" + node
+                     + ",\"rel\":" + CTrace.S(rel) + ",\"where\":" + CTrace.S(where) + "},\"car_a\":" + CarJson(a) + ",\"car_b\":" + CarJson(b);
+            }
+            catch (System.Exception e) { return "\"geom_err\":" + CTrace.S(e.Message); }
+        }
+
         internal static void CreateAccident(ushort a, ushort b, float kmh, byte lv, Vector3 mid, uint now, bool manual, string extra)
         {
             var s = Settings.I; var vs = Singleton<VehicleManager>.instance.m_vehicles.m_buffer;
             var acc = new Acc { Id = NextId++, Level = lv, Pos = mid, Start = now, Kmh = kmh, When = Clock() };
+            string geom = CrashGeom(a, b);   // 0.1.4 诊断：两车所在路段/车道、朝向、车身距离，滑行前记
+            // 0.1.4：撞成一团后的共同速度（按车身面积当质量），两车都按它滑；对撞时两边抵消基本原地停，不再各自往前冲开 20 米
+            Vector3 va = vs[a].GetLastFrameVelocity(), vb = vs[b].GetLastFrameVelocity(); va.y = 0; vb.y = 0;
+            Vector3 za = vs[a].Info.m_generatedInfo.m_size, zb = vs[b].Info.m_generatedInfo.m_size;
+            float ma = Mathf.Max(1f, za.x * za.z), mb = Mathf.Max(1f, zb.x * zb.z);
+            Vector3 vShared = (va * ma + vb * mb) / (ma + mb);
             ushort seg = NearestRoad(mid, 40f); acc.Where = seg != 0 ? SegName(seg) : "路口";
             // 撞的一方：沿自己车头方向更快靠近对方的那辆，车头甩满角度；被撞的甩一半
             Vector3 dab = vs[b].GetLastFramePosition() - vs[a].GetLastFramePosition();
@@ -139,7 +199,7 @@ namespace CarCrash
             foreach (var v in new[] { a, b })
             {
                 var info = vs[v].Info; var sz = info.m_generatedInfo.m_size;
-                var car = new Car { V = v, InfoIdx = vs[v].m_infoIndex, Len = Mathf.Max(2f, sz.z), Wid = Mathf.Max(1f, sz.x), Big = sz.z >= s.BigCarLen, Passenger = info.m_vehicleAI is PassengerCarAI, Driver = DriverOf(v) };
+                var car = new Car { V = v, InfoIdx = vs[v].m_infoIndex, Len = Mathf.Max(2f, sz.z), Wid = Mathf.Max(1f, sz.x), Big = sz.z >= s.BigCarLen, Passenger = info.m_vehicleAI is PassengerCarAI, Driver = DriverOf(v), SlideV = vShared };
                 bool striker = (v == a) == (ca >= cb);
                 float ang = s.SpinDeg * (striker ? 1f : 0.5f) * (rnd.Int32(2u) == 0 ? 1f : -1f);
                 car.SpinTo = vs[v].GetLastFrameData().m_rotation * Quaternion.Euler(0f, ang, 0f);
@@ -159,7 +219,7 @@ namespace CarCrash
             Effect(ImpactFx, mid, 1f); Sound(0, mid); Sound(1, mid);
             string who = acc.Victim != 0 ? (acc.Dead ? "，司机" + CName(acc.Victim) + "当场死亡" : "，司机" + CName(acc.Victim) + "受伤") : "";
             Log($"「{acc.Where}」发生{LevelName(lv)}车祸（接近 {kmh:0} km/h{(manual ? "，手动" : "")}）{who}", mid, LevelColor(lv), 0, a);
-            CTrace.E("crash", $"\"acc\":{acc.Id},\"lv\":{lv},\"kmh\":{CTrace.N(kmh)},\"cars\":[{a},{b}],\"victim\":{acc.Victim},\"victim_name\":{CTrace.S(CName(acc.Victim))},\"dead\":{(acc.Dead ? "true" : "false")},\"pos\":{CTrace.P(mid)},\"where\":{CTrace.S(acc.Where)},\"manual\":{(manual ? "true" : "false")}" + (extra.Length > 0 ? "," + extra : ""));
+            CTrace.E("crash", $"\"acc\":{acc.Id},\"lv\":{lv},\"kmh\":{CTrace.N(kmh)},\"cars\":[{a},{b}],\"victim\":{acc.Victim},\"victim_name\":{CTrace.S(CName(acc.Victim))},\"dead\":{(acc.Dead ? "true" : "false")},\"pos\":{CTrace.P(mid)},\"where\":{CTrace.S(acc.Where)},\"manual\":{(manual ? "true" : "false")}" + "," + geom + (extra.Length > 0 ? "," + extra : ""));
             if (lv == 2 && s.Chirp) Chirp(acc);
             if (s.AutoJump) { JumpPos = mid; JumpCit = 0; JumpVeh = a; JumpReq = true; }
         }

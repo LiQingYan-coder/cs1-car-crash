@@ -18,12 +18,15 @@ namespace CarCrash
         public ushort V, InfoIdx, TowBy, TowInfo; public uint Driver; public float Len, Wid; public bool Big, Passenger, Sliding = true;
         public Quaternion SpinTo; public byte Fate;   // 0 停在现场 1 正被拖 2 已移走
         public Vector3 TowStart; public uint TowAt;
+        public Vector3 SlideV; public float Slid;   // 0.1.4 撞后两车按「撞成一团」的共同速度滑，总滑行不超过设置值
     }
     public class Resc
     {
         public ushort V, InfoIdx, Depot; public byte Kind;   // 0 警车 1 救护车 2 道路养护 3 灾难救援 4 消防
         public byte St;    // 0 在途 1 靠边中 2 停好 3 已交还原版
         public uint T, Sent; public Vector3 Goal, Park; public Quaternion ParkRot; public int CarIdx = -1;
+        // 0.1.4 诊断：在途时每步记最后位置、离现场最近距离；PathEnd = 开到路线终点（原版会把没目标楼的车删掉，改由本模组接管）
+        public bool PathEnd; public float MinDist = 1e9f; public Vector3 LastPos; public uint LastSeen;
     }
     public class Acc
     {
@@ -34,6 +37,7 @@ namespace CarCrash
         public bool NoTowLogged; public Vector3 Curb; public uint VictimAt, CorpseUntil, HelperUntil, NextAmb, NextPol, NextTow, NextSmoke, TreatAt, LoadAt;
         public uint Helper; public ushort HInst; public byte HKind;   // 1 另一辆车的司机 2 路人
         public uint MedCit1, MedCit2; public ushort Med1, Med2; public bool Done;
+        public readonly byte[] Fails = new byte[6]; public byte GaveUp;   // 0.1.4 每类车失败次数；GaveUp 按类别的位：已放弃（只播报一次）
     }
 
     public static partial class C

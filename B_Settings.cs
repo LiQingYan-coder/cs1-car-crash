@@ -30,6 +30,8 @@ namespace CarCrash
         public bool OnlyOwnedArea = true;   // 0.1.3（用户 2026-12-25「只发生在我已经买了的地图块里，外边的事别管」）   // 0.1.2 没有道路养护车来拖时，坏车停多久自己消失（比拖走慢，体现养护站的价值）
         public float DispatchDist = 5000f, RetryHours = 0.25f, ArriveRadius = 40f, AmbStopDist = 15f, TreatHours = 0.1f, MaxRescue = 12f, ParkNudge = 1f;
         public float HookHours = 0.2f, TowMeters = 400f, TowHours = 0.5f, EnrouteHours = 1.5f;
+        // 0.1.4（用户 2026-12-26「两车隔着隔离带」「出车失败」）：撞后最多滑多远；路线终点离现场太远就地靠边的距离；同一事故同类车失败几次放弃
+        public float SlideMax = 2f, FarPark = 60f, MaxFails = 3f;
         // —— 反馈 ——
         public bool Rings = true, Labels = true, Feed = true, Chirp = false, AutoJump = false, Sound = true, Effects = true, Trace = true, DiagLog = true;
         public float RingSize = 12f, LabelMax = 30f, LabelDistance = 800f, Volume = 0.6f, SoundDistance = 500f, SoundGap = 1.5f, SmokeHours = 0.1f;

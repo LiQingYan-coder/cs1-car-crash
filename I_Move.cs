@@ -36,9 +36,12 @@ namespace CarCrash
             {   // 事故车：先滑行、车头甩出去，再停住打双闪
                 var car = (Car)VObj[id];
                 if (car.Sliding)
-                {
-                    Vector3 v = f.m_velocity * Settings.I.BrakeKeep; v.y = 0;
-                    if (v.magnitude < 0.25f) { v = Vector3.zero; car.Sliding = false; }
+                {   // 0.1.4：按撞成一团后的共同速度滑（CreateAccident 里算的 SlideV），总滑行不超过 SlideMax 米
+                    Vector3 v = car.SlideV * Settings.I.BrakeKeep; v.y = 0;
+                    float left = Mathf.Max(0f, Settings.I.SlideMax - car.Slid), m = v.magnitude;
+                    if (m > left) { v = m > 1e-4f ? v * (left / m) : Vector3.zero; m = left; }
+                    if (m < 0.05f) { v = Vector3.zero; car.Sliding = false; }
+                    car.SlideV = v; car.Slid += m;
                     f.m_position += v; f.m_velocity = v;
                     f.m_rotation = Quaternion.RotateTowards(f.m_rotation, car.SpinTo, 12f);
                 }
@@ -67,16 +70,20 @@ namespace CarCrash
             {   // 救援车在途：只看距离，到了就接管靠边；没到交还原版这一步
                 float rad = (r.Kind == 1 || r.Kind == 5) ? Settings.I.AmbStopDist : Settings.I.ArriveRadius;   // 0.1.1 灵车同救护车
                 Vector3 to = r.Goal - f.m_position; bool near = new Vector2(to.x, to.z).sqrMagnitude < rad * rad && Mathf.Abs(to.y) < 8f;
+                float gd = new Vector2(to.x, to.z).magnitude; if (gd < r.MinDist) r.MinDist = gd; r.LastPos = f.m_position; r.LastSeen = now;   // 0.1.4 诊断
                 bool vanillaArrived = (d.m_flags & (Vehicle.Flags.WaitingPath | Vehicle.Flags.Spawned)) == Vehicle.Flags.Spawned && (d.m_flags & Vehicle.Flags.Stopped) != 0 && now - r.Sent > 64;
-                if (!near && !vanillaArrived) return false;
+                if (!near && !vanillaArrived && !r.PathEnd) return false;
                 Acc a; if (!Accs.TryGetValue(VAcc[id], out a)) { ClearV(id); return false; }
                 Vector3 fw = f.m_rotation * Vector3.forward; Vector3 nearP; float shift;
                 if (r.Kind == 1 || r.Kind == 5) { nearP = a.Curb; shift = 3f; }
                 else if (r.Kind == 0) { nearP = a.Pos; shift = -14f; }
                 else { var car = r.CarIdx >= 0 && r.CarIdx < a.Cars.Count ? a.Cars[r.CarIdx] : null; nearP = car != null && Alive(car.V, car.InfoIdx) ? Singleton<VehicleManager>.instance.m_vehicles.m_buffer[car.V].GetLastFramePosition() : a.Pos; shift = (car != null ? car.Len * 0.5f : 2f) + d.Info.m_generatedInfo.m_size.z * 0.5f + 2f; }
+                // 0.1.4：路线终点离现场太远（多半吸到了隔离带另一侧或旁边的路），就在终点附近靠边，不直线横穿过去；人员下车走过去
+                bool far = !near && gd > Settings.I.FarPark;
+                if (far) { nearP = f.m_position; shift = 0f; CTrace.E("anomaly", $"\"acc\":{a.Id},\"what\":\"path_end_far\",\"kind\":{r.Kind},\"veh\":{id},\"dist\":{CTrace.N(gd)},\"pos\":{CTrace.P(f.m_position)}"); }
                 if (!CurbSpot(nearP, fw, shift, out r.Park, out r.ParkRot)) { r.Park = f.m_position; r.ParkRot = f.m_rotation; }
                 VRole[id] = 3; role = 3; r.St = 1; r.T = now;
-                CTrace.E("arrive", $"\"acc\":{a.Id},\"kind\":{r.Kind},\"veh\":{id},\"park\":{CTrace.P(r.Park)},\"by\":{(near ? "\"radius\"" : "\"vanilla_stop\"")}");
+                CTrace.E("arrive", $"\"acc\":{a.Id},\"kind\":{r.Kind},\"veh\":{id},\"park\":{CTrace.P(r.Park)},\"by\":{(near ? "\"radius\"" : r.PathEnd ? "\"path_end\"" : "\"vanilla_stop\"")},\"dist\":{CTrace.N(gd)},\"min_dist\":{CTrace.N(r.MinDist)},\"minutes\":{CTrace.N((now - r.Sent) / (float)H(1f) * 60f)}");
             }
             if (role == 3)
             {   // 靠边：减速，车头慢慢转向路边；停好后原地开警灯

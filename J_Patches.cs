@@ -37,6 +37,13 @@ namespace CarCrash
             }
             var veh5 = new[] { typeof(ushort), typeof(Vehicle).MakeByRefType(), typeof(ushort), typeof(Vehicle).MakeByRefType(), typeof(int) };
             P(typeof(VehicleAI), "SimulationStep", veh5, nameof(CarPrefix));
+            // 0.1.4：救援车开到路线终点时原版调 ArriveAtDestination（CarAI 6 参数逐帧 430728，返回 true 就 Unspawn）；
+            // 我们派的车没有目标楼，HearseAI/PoliceCarAI.ArriveAtTarget 见 m_targetBuilding == 0 就删车（439381 / 448617）。改成记下「到终点」交给本模组接管靠边
+            var arr = new[] { typeof(ushort), typeof(Vehicle).MakeByRefType() };
+            P(typeof(AmbulanceAI), "ArriveAtDestination", arr, nameof(ArrivePrefix));
+            P(typeof(HearseAI), "ArriveAtDestination", arr, nameof(ArrivePrefix));
+            P(typeof(PoliceCarAI), "ArriveAtDestination", arr, nameof(ArrivePrefix));
+            P(typeof(MaintenanceTruckAI), "ArriveAtDestination", arr, nameof(ArrivePrefix));
             var ped = new[] { typeof(ushort), typeof(CitizenInstance).MakeByRefType(), typeof(CitizenInstance.Frame).MakeByRefType(), typeof(bool) };
             P(typeof(ResidentAI), "SimulationStep", ped, nameof(PedPrefix));
             P(typeof(HumanAI), "SimulationStep", ped, nameof(PedPrefix));
@@ -78,6 +85,18 @@ namespace CarCrash
                 return !C.StepVehicle(__instance, vehicleID, ref vehicleData);
             }
             catch (Exception e) { if (vehErr++ < 5) Debug.LogError("[CarCrash] 车辆接管异常（交还原版）: " + e); C.ClearV(vehicleID); return true; }
+        }
+
+        static int arrErr;
+        static bool ArrivePrefix(ushort vehicleID, ref Vehicle vehicleData, ref bool __result)
+        {
+            try
+            {
+                if (!C.Loaded || C.VRole[vehicleID] != 2 || C.VInfo[vehicleID] != vehicleData.m_infoIndex) return true;
+                var r = C.VObj[vehicleID] as Resc; if (r == null) return true;
+                r.PathEnd = true; __result = false; return false;   // 不让原版删车，下一步 StepVehicle 接管靠边
+            }
+            catch (Exception e) { if (arrErr++ < 5) Debug.LogError("[CarCrash] 到终点接管异常（交还原版）: " + e); return true; }
         }
 
         static bool PedPrefix(ushort instanceID, ref CitizenInstance citizenData, ref CitizenInstance.Frame frameData)

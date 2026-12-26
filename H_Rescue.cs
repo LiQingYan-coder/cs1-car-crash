@@ -1,4 +1,4 @@
-// 救援车：从最近、有空车的站直派（RoadRepair 已实测的写法：CreateVehicle + SetSource），寻路直接到现场点（受保护的 7 参数 StartPathFind，
+﻿// 救援车：从最近、有空车的站直派（RoadRepair 已实测的写法：CreateVehicle + SetSource），寻路直接到现场点（受保护的 7 参数 StartPathFind，
 // RoadRepair 也这样用过），寻路失败再退回「借最近的楼导航」（SetTarget 楼）。开进到场半径由我们的 VehicleAI 5 参数前缀接管：
 // 减速、把车头慢慢转向路边，停在停车道或最外侧车道贴人行道一侧（不横在路中间），开警灯。完事交还原版回站。
 // 道路养护车 MaintenanceTruckAI 的 m_targetBuilding 是「路段编号」且要求路况 < 192（反编译 441141），所以不用 SetTarget，只走 7 参数寻路；
@@ -116,10 +116,30 @@ namespace CarCrash
         // 在途/失踪检查：车没了 → 记一次失败；在途太久 → 交还原版、换一辆再派
         static bool CheckEnroute(Acc a, Resc r, uint now)
         {
-            if (!Alive(r.V, r.InfoIdx)) { r.St = 3; ClearV(r.V); DispatchFail++; CTrace.E("anomaly", $"\"acc\":{a.Id},\"what\":\"rescue_lost\",\"kind\":{r.Kind},\"veh\":{r.V}"); return false; }
-            if (r.St == 0 && now - r.Sent > H(Settings.I.EnrouteHours)) { CTrace.E("anomaly", $"\"acc\":{a.Id},\"what\":\"rescue_stuck\",\"kind\":{r.Kind},\"veh\":{r.V}"); SendBack(r, "在途太久"); DispatchFail++; return false; }
+            if (!Alive(r.V, r.InfoIdx))
+            {
+                r.St = 3; ClearV(r.V); DispatchFail++; Fail(a, r.Kind);
+                // 0.1.4 诊断：车最后出现的位置、离现场多远、途中最近到过多近、开了多久、有没有开到路线终点
+                CTrace.E("anomaly", $"\"acc\":{a.Id},\"what\":\"rescue_lost\",\"kind\":{r.Kind},\"veh\":{r.V},\"last\":{CTrace.P(r.LastPos)},\"last_dist\":{CTrace.N(r.LastSeen != 0 ? new Vector2(r.Goal.x - r.LastPos.x, r.Goal.z - r.LastPos.z).magnitude : -1f)},\"min_dist\":{CTrace.N(r.MinDist < 1e8f ? r.MinDist : -1f)},\"minutes\":{CTrace.N((now - r.Sent) / (float)H(1f) * 60f)},\"seen_ago\":{(r.LastSeen != 0 ? now - r.LastSeen : 0)},\"path_end\":{(r.PathEnd ? "true" : "false")},\"fails\":{a.Fails[r.Kind]}");
+                return false;
+            }
+            if (r.St == 0 && now - r.Sent > H(Settings.I.EnrouteHours)) { CTrace.E("anomaly", $"\"acc\":{a.Id},\"what\":\"rescue_stuck\",\"kind\":{r.Kind},\"veh\":{r.V},\"last\":{CTrace.P(r.LastPos)},\"min_dist\":{CTrace.N(r.MinDist < 1e8f ? r.MinDist : -1f)}"); SendBack(r, "在途太久"); DispatchFail++; Fail(a, r.Kind); return false; }
             return true;
         }
+
+        // 0.1.4：同一起事故同一种车失败计数；到上限就不再派这种车（播报一次）
+        static void Fail(Acc a, byte kind)
+        {
+            if (kind >= a.Fails.Length) return;
+            if (a.Fails[kind] < 255) a.Fails[kind]++;
+            if (GaveUp(a, kind) && (a.GaveUp & (1 << kind)) == 0)
+            {
+                a.GaveUp |= (byte)(1 << kind);
+                Log($"「{a.Where}」{KindName(kind)}派了 {a.Fails[kind]} 次都没到，不再派这种车", a.Pos, EvGray);
+                CTrace.E("give_up", $"\"acc\":{a.Id},\"kind\":{kind},\"fails\":{a.Fails[kind]}");
+            }
+        }
+        internal static bool GaveUp(Acc a, byte kind) => kind < a.Fails.Length && a.Fails[kind] >= (int)Settings.I.MaxFails;
 
         static void StepAmbulance(Acc a, uint now)
         {
@@ -129,11 +149,11 @@ namespace CarCrash
             var r = ActiveOf(a, kind, -1);
             if (r == null)
             {
-                if (a.Victim != 0 && want && a.VSt >= 1 && a.VSt <= 3 && now >= a.NextAmb && ActiveRescue() < (int)s.MaxRescue)
+                if (a.Victim != 0 && want && a.VSt >= 1 && a.VSt <= 3 && now >= a.NextAmb && !GaveUp(a, kind) && ActiveRescue() < (int)s.MaxRescue)
                 { if (Dispatch(a, kind, a.Curb, now, -1) == null) { a.NextAmb = now + H(s.RetryHours); DispatchFail++; Log($"「{a.Where}」叫不到{KindName(kind)}，稍后再试", a.Pos, EvGray, a.Victim); } }
                 return;
             }
-            if (!CheckEnroute(a, r, now)) { a.NextAmb = now; ReleaseMedics(a); return; }
+            if (!CheckEnroute(a, r, now)) { a.NextAmb = now + H(s.RetryHours); ReleaseMedics(a); return; }   // 0.1.4 失败后隔一段再派（原来立即重派）
             if (a.VSt == 5 || a.VSt == 6 || a.Victim == 0) { ReleaseMedics(a); SendBack(r, a.Dead ? "遗体已不在" : "伤员已不在"); return; }
             if (r.St != 2) return;
             if (a.VSt <= 3 && a.Med1 == 0 && a.Med2 == 0) { SpawnMedics(a, r, now); a.TreatAt = 0; r.T = now; Log(a.Dead ? "灵车停在路边，2 名殡葬人员下车收殓" : "救护车停在路边，2 名医护下车抬担架", Singleton<VehicleManager>.instance.m_vehicles.m_buffer[r.V].GetLastFramePosition(), a.Dead ? EvGray : EvGreen, 0, r.V); return; }
@@ -159,11 +179,11 @@ namespace CarCrash
             var r = ActiveOf(a, 0, -1);
             if (r == null)
             {
-                if (want && now >= a.NextPol && ActiveRescue() < (int)s.MaxRescue)
+                if (want && now >= a.NextPol && !GaveUp(a, 0) && ActiveRescue() < (int)s.MaxRescue)
                 { if (Dispatch(a, 0, a.Pos, now, -1) == null) { a.NextPol = now + H(s.RetryHours); DispatchFail++; } else a.NextPol = uint.MaxValue; }
                 return;
             }
-            if (!CheckEnroute(a, r, now)) a.NextPol = now;
+            if (!CheckEnroute(a, r, now)) a.NextPol = now + H(s.RetryHours);
         }
 
         static void StepTow(Acc a, uint now)
@@ -183,13 +203,13 @@ namespace CarCrash
                 var r = ActiveOf(a, 255, i);
                 if (r == null)
                 {
-                    if (now < a.NextTow || ActiveRescue() >= (int)s.MaxRescue) continue;
+                    if (now < a.NextTow || GaveUp(a, 2) || ActiveRescue() >= (int)s.MaxRescue) continue;
                     Vector3 cp = vs[car.V].GetLastFramePosition();
                     r = Dispatch(a, 2, cp, now, i);
                     if (r == null) { a.NextTow = now + H(s.RetryHours); DispatchFail++; if (!a.NoTowLogged) { a.NoTowLogged = true; Log($"「{a.Where}」叫不到道路养护车拖车，坏车停在原地，{Mathf.Max(s.MaxHours, s.NoTowHours):0.#} 游戏小时后自己消失", a.Pos, EvGray); } }
                     return;   // 每步最多派一辆
                 }
-                if (!CheckEnroute(a, r, now)) { a.NextTow = now; continue; }
+                if (!CheckEnroute(a, r, now)) { a.NextTow = now + H(s.RetryHours); continue; }
                 if (r.St == 2 && now - r.T >= H(s.HookHours))
                 {
                     car.Fate = 1; car.TowBy = r.V; car.TowInfo = r.InfoIdx; car.TowStart = vs[r.V].GetLastFramePosition(); car.TowAt = now;

@@ -14,7 +14,7 @@ namespace CarCrash
             if (mode != LoadMode.LoadGame && mode != LoadMode.NewGame && mode != LoadMode.NewGameFromScenario) return;
             C.Reset(); C.FindDaySlow(); C.FindEffects();
             C.Loaded = true;
-            CTrace.Open(); CTrace.E("session_start", $"\"version\":\"0.1.3\",\"patch_ok\":{Patches.Ok},\"patch_fail\":{Patches.Fail}");
+            CTrace.Open(); CTrace.E("session_start", $"\"version\":\"0.1.4\",\"patch_ok\":{Patches.Ok},\"patch_fail\":{Patches.Fail}");
             CPanel.Create();
             Debug.Log("[CarCrash] 已就绪。Ctrl+Shift+K 开关面板");
         }
