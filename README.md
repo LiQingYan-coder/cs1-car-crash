@@ -7,16 +7,16 @@
 
 ## English
 
-**Car Crash 0.1.6** — Traffic accidents that only happen where cars really collide: two vehicles whose bodies overlap at the same height while still closing in roll a dice per contact, so crashes cluster where traffic is dense. Minor / medium / severe; the injured or killed person is the real driver, dragged to the curb; ambulance, police and road-maintenance tow trucks park at the roadside.
+**Car Crash 0.1.7** — Traffic accidents that only happen where cars really collide: two vehicles whose bodies overlap at the same height while still closing in. Frequency is one slider in real time (default about 2 per real hour). Minor / medium / severe; the injured or killed person is the real driver, dragged to the curb; ambulance and police park at the roadside; wrecks fade out after a while, no tow trucks.
 
 ### 1. Features
 
-- Contact = overlap + same height (no bridge/tunnel pairs) + closing speed above a threshold; chance = base per-mille x speed x congestion x rain/fog x night. No city-wide fixed rate; caps only prevent gridlock.
+- Contact = overlap + same height (no bridge/tunnel pairs) + closing speed above a threshold; accidents are scheduled in real play time (paused time not counted, independent of game speed and traffic), random gap 0.5-1.5x the mean; when due, the next real contact becomes an accident (faster contacts more likely).
 - Minor: both cars stop with hazard lights, then drive on. Medium: driver injured. Severe: driver killed (corpse flow like Zombie Outbreak, recorded as died at home).
 - Identity never changes: the victim is the driver's own citizen ID; helpers (other driver or a passer-by) are only borrowed and handed back.
 - Ambulance dispatched straight to the roadside; two paramedics walk over, the stretcher model carries the patient back (vanilla ParamedicAI).
-- Road maintenance trucks tow the wrecks (fallback: disaster response, fire, then fade out). Police only for severe accidents.
-- All numbers are sliders (Chinese UI, defaults shown), event feed with jump, coloured rings and labels, resizable panel (Ctrl+Shift+K), JSONL trace log.
+- Minor: the cars drive off after a short stop. Medium/severe wrecks fade out after 0.5 game hours (adjustable) so roads do not stay blocked. Police only for severe accidents.
+- Settings: one main tab (on/off, accidents per real hour, sound), everything else under Advanced; event feed with jump, coloured rings and labels, resizable panel (Ctrl+Shift+K), JSONL trace log.
 - Recorded sounds (tyre screech, impact, breaking glass; 16 clips from OpenGameArt, CC0 / CC-BY 3.0, see Sounds/CREDITS.txt), only audible when the camera is zoomed in near the crash. Vanilla bulldoze sound removed from the impact effect.
 
 ### 2. Install
@@ -40,16 +40,16 @@ Report issues with the game's `output_log.txt`; the mod logs with its own prefix
 
 ## 中文
 
-**车祸 0.1.6**：只在两车真撞上的地方出车祸：车身重叠、同一高度、还在互相靠近，每次撞上各掷一次骰子，所以车多、穿模多的地方事故多。分轻微、中等、严重；伤员或死者就是事故车里的真实司机，被人拉到路边；救护车、警车、道路养护拖车都停在路边处理。
+**车祸 0.1.7**：只在两车真撞上的地方出车祸：车身重叠、同一高度、还在互相靠近。频率只有一个滑块，按真实时间算（默认每真实小时约 2 起）。分轻微、中等、严重；伤员或死者就是事故车里的真实司机，被人拉到路边；救护车、警车停在路边处理；事故车到时间冒烟消失，不派拖车。
 
 ### 一、功能
 
-- 撞上 = 车身重叠 + 同一高度（排除桥上桥下、隧道）+ 接近速度超过门槛；几率 = 基础‰ × 接近速度 × 拥堵 × 雨雾 × 夜间。没有全城固定频率，上限只防堵死。
+- 撞上 = 车身重叠 + 同一高度（排除桥上桥下、隧道）+ 接近速度超过门槛；按真实游玩时间排期（暂停不计，和游戏倍速、车流无关），每起之间随机等平均间隔的 0.5–1.5 倍；到点后下一次真撞上就成事故（越快越容易）。
 - 轻微：两车停住双闪，之后各走各的。中等：司机受伤。严重：司机死亡（照丧尸 mod 的尸体流程，记成死在家里）。
 - 身份不变：伤员就是司机本人的市民 ID；帮手（另一辆车的司机或路人）只是临时接管，用完交还原版。
 - 救护车直派到路边，两名医护走过去，换成担架模型抬回车上（原版 ParamedicAI）。
-- 道路养护车拖走事故车（没有就用灾难救援、消防，再没有就淡出）；警车只出严重事故。
-- 所有数值都是滑块（中文设置页，标默认值）；事件播报可跳转；彩色圈和头顶标签；可改大小的面板（Ctrl+Shift+K）；JSONL 行为追踪日志。
+- 轻微事故停一会儿两车自己开走；中等/严重事故车 0.5 游戏小时后（可调）冒烟消失，不长时间堵路。警车只出严重事故。
+- 设置页：常用页只有开关、每小时几起、音效，其余收在「高级」；事件播报可跳转；彩色圈和头顶标签；可改大小的面板（Ctrl+Shift+K）；JSONL 行为追踪日志。
 - 真实录音音效（急刹、撞击、碎玻璃，共 16 段，来自 OpenGameArt，CC0 / CC-BY 3.0，见 Sounds/CREDITS.txt），只有镜头拉近到事故附近才听得到；撞击特效去掉了原版拆除声。
 
 ### 二、安装
