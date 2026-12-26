@@ -7,7 +7,7 @@
 
 ## English
 
-**Car Crash 0.1.4** — Traffic accidents that only happen where cars really collide: two vehicles whose bodies overlap at the same height while still closing in roll a dice per contact, so crashes cluster where traffic is dense. Minor / medium / severe; the injured or killed person is the real driver, dragged to the curb; ambulance, police and road-maintenance tow trucks park at the roadside.
+**Car Crash 0.1.5** — Traffic accidents that only happen where cars really collide: two vehicles whose bodies overlap at the same height while still closing in roll a dice per contact, so crashes cluster where traffic is dense. Minor / medium / severe; the injured or killed person is the real driver, dragged to the curb; ambulance, police and road-maintenance tow trucks park at the roadside.
 
 ### 1. Features
 
@@ -17,6 +17,7 @@
 - Ambulance dispatched straight to the roadside; two paramedics walk over, the stretcher model carries the patient back (vanilla ParamedicAI).
 - Road maintenance trucks tow the wrecks (fallback: disaster response, fire, then fade out). Police only for severe accidents.
 - All numbers are sliders (Chinese UI, defaults shown), event feed with jump, coloured rings and labels, resizable panel (Ctrl+Shift+K), JSONL trace log.
+- Recorded sounds (tyre screech, impact, breaking glass; 16 clips from OpenGameArt, CC0 / CC-BY 3.0, see Sounds/CREDITS.txt), only audible when the camera is zoomed in near the crash. Vanilla bulldoze sound removed from the impact effect.
 
 ### 2. Install
 
@@ -39,7 +40,7 @@ Report issues with the game's `output_log.txt`; the mod logs with its own prefix
 
 ## 中文
 
-**车祸 0.1.4**：只在两车真撞上的地方出车祸：车身重叠、同一高度、还在互相靠近，每次撞上各掷一次骰子，所以车多、穿模多的地方事故多。分轻微、中等、严重；伤员或死者就是事故车里的真实司机，被人拉到路边；救护车、警车、道路养护拖车都停在路边处理。
+**车祸 0.1.5**：只在两车真撞上的地方出车祸：车身重叠、同一高度、还在互相靠近，每次撞上各掷一次骰子，所以车多、穿模多的地方事故多。分轻微、中等、严重；伤员或死者就是事故车里的真实司机，被人拉到路边；救护车、警车、道路养护拖车都停在路边处理。
 
 ### 一、功能
 
@@ -49,6 +50,7 @@ Report issues with the game's `output_log.txt`; the mod logs with its own prefix
 - 救护车直派到路边，两名医护走过去，换成担架模型抬回车上（原版 ParamedicAI）。
 - 道路养护车拖走事故车（没有就用灾难救援、消防，再没有就淡出）；警车只出严重事故。
 - 所有数值都是滑块（中文设置页，标默认值）；事件播报可跳转；彩色圈和头顶标签；可改大小的面板（Ctrl+Shift+K）；JSONL 行为追踪日志。
+- 真实录音音效（急刹、撞击、碎玻璃，共 16 段，来自 OpenGameArt，CC0 / CC-BY 3.0，见 Sounds/CREDITS.txt），只有镜头拉近到事故附近才听得到；撞击特效去掉了原版拆除声。
 
 ### 二、安装
 
