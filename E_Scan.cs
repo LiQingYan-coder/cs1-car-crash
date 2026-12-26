@@ -20,8 +20,22 @@ namespace CarCrash
     {
         internal static volatile AccView[] Snap = new AccView[0];
 
+        // 0.1.6：驾驶任务 DriveMission 接管时，被冻结、隐藏的原车每步跟着玩家走（让后车刹车），它不是真车，不能拿来撞（反射读 DriveMission.Takeover.FrozenId，没装就是 0）
+        static System.Reflection.FieldInfo dmFrozen; static bool dmLooked;
+        internal static ushort DriveMissionFrozen()
+        {
+            if (!dmLooked)
+            {
+                dmLooked = true;
+                try { foreach (var asm in System.AppDomain.CurrentDomain.GetAssemblies()) { var t = asm.GetType("DriveMission.Takeover", false); if (t != null) { dmFrozen = t.GetField("FrozenId", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public); break; } } }
+                catch { dmFrozen = null; }
+            }
+            try { return dmFrozen != null ? (ushort)dmFrozen.GetValue(null) : (ushort)0; } catch { return 0; }
+        }
+
         static bool Candidate(ushort v, ref Vehicle d)
         {
+            if (v != 0 && v == DriveMissionFrozen()) return false;
             if ((d.m_flags & (Vehicle.Flags.Created | Vehicle.Flags.Spawned | Vehicle.Flags.Deleted | Vehicle.Flags.WaitingPath)) != (Vehicle.Flags.Created | Vehicle.Flags.Spawned)) return false;
             if ((d.m_flags & (Vehicle.Flags.Underground | Vehicle.Flags.Transition | Vehicle.Flags.InsideBuilding)) != 0) return false;
             if (d.m_leadingVehicle != 0 || d.m_trailingVehicle != 0) return false;   // 挂车列车（同一列的车厢）不算，第一版也不接管
