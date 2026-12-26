@@ -1,4 +1,4 @@
-// Harmony 补丁（签名、参数名都在反编译 _ALL.cs 里核过；selfcheck 再按反射核一次）
+﻿// Harmony 补丁（签名、参数名都在反编译 _ALL.cs 里核过；selfcheck 再按反射核一次）
 //   车辆：VehicleAI.SimulationStep(ushort vehicleID, ref Vehicle vehicleData, ushort leaderID, ref Vehicle leaderData, int lodPhysics)（460021）
 //         全游戏没有子类重写它；TM:PE 11.9.4 整段替换的是 CarAI 3 参数版，5 参数版它没补。前缀 Priority.First，只认表里的车。
 //   行人：ResidentAI / HumanAI 的帧重载 SimulationStep(ushort instanceID, ref CitizenInstance citizenData, ref CitizenInstance.Frame frameData, bool lodPhysics)
@@ -161,7 +161,7 @@ namespace CarCrash
             if (Singleton<VehicleManager>.instance.m_vehicles.m_buffer[vehicleID].m_infoIndex != C.VInfo[vehicleID]) return;
             switch (C.VRole[vehicleID])
             {
-                case 1: { Acc a = null; try { C.Accs.TryGetValue(C.VAcc[vehicleID], out a); } catch { } byte lv = a != null ? a.Level : (byte)0; __result = $"发生{C.LevelName(lv)}车祸，{(lv == 0 ? "双闪停车" : "等待拖走")}"; break; }
+                case 1: { Acc a = null; try { C.Accs.TryGetValue(C.VAcc[vehicleID], out a); } catch { } byte lv = a != null ? a.Level : (byte)0; __result = $"发生{C.LevelName(lv)}车祸，{(lv == 0 ? "双闪停车" : "稍后清走")}"; break; }
                 case 2: __result = "赶往车祸现场 · " + __result; break;
                 case 3: __result = "在车祸现场靠边停车处理"; break;
                 case 4: __result = "事故车，正被拖走"; break;

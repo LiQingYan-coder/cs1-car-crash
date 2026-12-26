@@ -186,39 +186,7 @@ namespace CarCrash
             if (!CheckEnroute(a, r, now)) a.NextPol = now + H(s.RetryHours);
         }
 
-        static void StepTow(Acc a, uint now)
-        {
-            var s = Settings.I; var vs = Singleton<VehicleManager>.instance.m_vehicles.m_buffer;
-            for (int i = 0; i < a.Cars.Count; i++)
-            {
-                var car = a.Cars[i];
-                if (car.Fate == 1)
-                {   // 正被拖：拖够距离/时间，或拖车到站没了，就删事故车
-                    bool truck = Alive(car.TowBy, car.TowInfo);
-                    float dist = truck ? (vs[car.TowBy].GetLastFramePosition() - car.TowStart).magnitude : 0f;
-                    if (!truck || dist > s.TowMeters || now - car.TowAt > H(s.TowHours)) { ReleaseVehicleSafe(car.V); car.Fate = 2; CTrace.E("tow_done", $"\"acc\":{a.Id},\"veh\":{car.V},\"dist\":{CTrace.N(dist)},\"truck_alive\":{(truck ? "true" : "false")}"); }
-                    continue;
-                }
-                if (car.Fate != 0 || !s.SendTow) continue;
-                var r = ActiveOf(a, 255, i);
-                if (r == null)
-                {
-                    if (now < a.NextTow || GaveUp(a, 2) || ActiveRescue() >= (int)s.MaxRescue) continue;
-                    Vector3 cp = vs[car.V].GetLastFramePosition();
-                    r = Dispatch(a, 2, cp, now, i);
-                    if (r == null) { a.NextTow = now + H(s.RetryHours); DispatchFail++; if (!a.NoTowLogged) { a.NoTowLogged = true; Log($"「{a.Where}」叫不到道路养护车拖车，坏车停在原地，{Mathf.Max(s.MaxHours, s.NoTowHours):0.#} 游戏小时后自己消失", a.Pos, EvGray); } }
-                    return;   // 每步最多派一辆
-                }
-                if (!CheckEnroute(a, r, now)) { a.NextTow = now + H(s.RetryHours); continue; }
-                if (r.St == 2 && now - r.T >= H(s.HookHours))
-                {
-                    car.Fate = 1; car.TowBy = r.V; car.TowInfo = r.InfoIdx; car.TowStart = vs[r.V].GetLastFramePosition(); car.TowAt = now;
-                    VRole[car.V] = 4; Towed++;
-                    Log($"{KindName(r.Kind)}挂好钩，把事故车拖走", car.TowStart, EvBlue, 0, r.V);
-                    CTrace.E("tow_start", $"\"acc\":{a.Id},\"veh\":{car.V},\"truck\":{r.V},\"kind\":{r.Kind}");
-                    SendBack(r, "拖车回站");
-                }
-            }
-        }
+        // 0.1.7：拖车整段删掉（用户 2026-12-26「统一消失吧」），事故车由 F_Accident.StepWreck 到时间淡出
+
     }
 }

@@ -66,6 +66,21 @@ namespace CarCrash
         internal static readonly List<Vector4> Cooldowns = new List<Vector4>();   // xyz 位置，w 截止帧
         internal static readonly Dictionary<uint, uint> PairSeen = new Dictionary<uint, uint>();
 
+        // ---- 0.1.7 频率：按真实时间（游戏不暂停时）排期，设置「每真实小时几起」。每起之后随机等 0.5–1.5 个平均间隔，
+        // 到点后下一次真撞上就成事故（接近速度越快越容易，见 TestPair）。PlaySec 主线程累加，模拟线程只读 ----
+        internal static volatile float PlaySec;
+        internal static float LastAt, GapFactor = 1f;
+        internal static float MeanGapSec => 3600f / Mathf.Max(0.1f, Settings.I.PerHour);
+        internal static float NextInSec => Settings.I.PerHour <= 0f ? -1f : Mathf.Max(0f, LastAt + MeanGapSec * GapFactor - PlaySec);
+        internal static bool Due() => Settings.I.PerHour > 0f && PlaySec >= LastAt + MeanGapSec * GapFactor;
+        internal static void Reschedule() { LastAt = PlaySec; GapFactor = 0.5f + rnd.Int32(1001u) / 1000f; }
+        internal static void AddPlayTime(float dt)
+        {
+            var sm = Singleton<SimulationManager>.instance;
+            if (sm.SimulationPaused || sm.ForcedSimulationPaused) return;
+            PlaySec += Mathf.Clamp(dt, 0f, 0.5f);   // 切出窗口回来的大跳变不算
+        }
+
         // ---- 时间：游戏小时 → 模拟帧。缺人停工的「一天变慢 K 倍」开着时一游戏小时更长，这里按 K 放大 ----
         static Func<float> daySlowK;
         internal static void FindDaySlow()
@@ -120,6 +135,7 @@ namespace CarCrash
         {
             Accs.Clear(); NextId = 1; Array.Clear(VRole, 0, VRole.Length); Array.Clear(IRole, 0, IRole.Length); Array.Clear(VObj, 0, VObj.Length);
             Contacts.Clear(); Crashes.Clear(); Cooldowns.Clear(); PairSeen.Clear();
+            PlaySec = 0f; Reschedule();
             TotalContacts = TotalAcc = Injured = Killed = Towed = Faded = DispatchFail = AmbLoaded = WentHome = 0; VehHits = HeldHits = PedHits = 0;
             lock (UiLock) { Events.Clear(); Sounds.Clear(); }
             Snap = new AccView[0];
@@ -148,12 +164,12 @@ namespace CarCrash
             Cooldowns.RemoveAll(c => now > (uint)c.w);
             if (PairSeen.Count > 0) { var old = new List<uint>(); foreach (var kv in PairSeen) if (now - kv.Value > 1024) old.Add(kv.Key); foreach (var k in old) PairSeen.Remove(k); }
             if (Settings.I.DiagLog && (now & 16383) == 0)
-                Debug.Log($"[CarCrash] 诊断：进行中 {Accs.Count} 起，近 1 游戏小时撞上 {Contacts.Count} 次 → 事故 {Crashes.Count} 起；累计事故 {TotalAcc} 受伤 {Injured} 死亡 {Killed} 拖走 {Towed} 淡出 {Faded} 派车失败 {DispatchFail}；车辆前缀命中 {VehHits}（接管 {HeldHits}），行人前缀接管 {PedHits}");
+                Debug.Log($"[CarCrash] 诊断：进行中 {Accs.Count} 起，近 1 游戏小时撞上 {Contacts.Count} 次 → 事故 {Crashes.Count} 起；下一起约 {NextInSec / 60f:0.0} 真实分钟后（已玩 {PlaySec / 60f:0} 分钟，设置每小时 {Settings.I.PerHour:0.#} 起）；累计事故 {TotalAcc} 受伤 {Injured} 死亡 {Killed} 淡出 {Faded} 派车失败 {DispatchFail}；车辆前缀命中 {VehHits}（接管 {HeldHits}），行人前缀接管 {PedHits}");
         }
 
         public static string Summary()
         {
-            var sb = new System.Text.StringBuilder($"[CarCrash] 进行中 {Accs.Count} 起；累计事故 {TotalAcc}，受伤 {Injured}，死亡 {Killed}，拖走 {Towed}，淡出 {Faded}，派车失败 {DispatchFail}；车辆前缀命中 {VehHits}");
+            var sb = new System.Text.StringBuilder($"[CarCrash] 进行中 {Accs.Count} 起；累计事故 {TotalAcc}，受伤 {Injured}，死亡 {Killed}，淡出 {Faded}，派车失败 {DispatchFail}；下一起约 {NextInSec / 60f:0.0} 真实分钟后；车辆前缀命中 {VehHits}");
             foreach (var a in Accs.Values) sb.Append($"\n   #{a.Id} {LevelName(a.Level)}「{a.Where}」{a.Kmh:0} km/h 伤员状态 {a.VSt} 车 {a.Cars.Count} 救援 {a.Resc.Count}");
             return sb.ToString();
         }

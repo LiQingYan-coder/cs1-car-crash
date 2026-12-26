@@ -35,10 +35,8 @@ namespace CarCrash
                 if (!any || now - a.Start >= H(s.MinorHours)) { foreach (var car in a.Cars) if (car.Fate == 0) ReleaseHold(car); Finish(a, "轻微事故处理完，两车各自离开", EvGreen); }
                 return;
             }
-            // 0.1.2：坏车还在现场（等拖车或正被拖）时，按「坏车停多久自己消失」算，不被人那边的最长持续提前删掉
-            bool carsLeft = false; foreach (var car in a.Cars) if (car.Fate < 2) carsLeft = true;
-            float limit = carsLeft ? Mathf.Max(s.MaxHours, s.NoTowHours) : s.MaxHours;
-            if (now - a.Start >= H(limit)) { ForceEnd(a, now); return; }
+            // 0.1.7：不再派拖车。中等/严重事故车停 WreckHours 后冒烟消失，人那边（伤员、救护车、灵车、警车）照常在路边处理
+            if (now - a.Start >= H(s.MaxHours)) { ForceEnd(a, now); return; }
             if (now - a.Start >= H(s.MaxHours) && a.Victim != 0 && a.VSt < 4) { if (a.Dead) FinishDeath(a); else GoHome(a, "超时"); }
             if (s.Effects && now >= a.NextSmoke)
             {
@@ -48,7 +46,7 @@ namespace CarCrash
             StepVictim(a, now);
             StepAmbulance(a, now);
             StepPolice(a, now);
-            StepTow(a, now);
+            StepWreck(a, now);
             bool carsGone = true; foreach (var car in a.Cars) if (car.Fate < 2) carsGone = false;
             bool rescDone = true; foreach (var r in a.Resc) if (r.Kind != 0 && r.St < 3) rescDone = false;
             if (carsGone && a.VSt >= 4 && rescDone) Finish(a, "现场清理完毕", EvGreen);
@@ -72,7 +70,21 @@ namespace CarCrash
             CTrace.E("anomaly", $"\"acc\":{a.Id},\"what\":\"timeout\",\"vst\":{a.VSt},\"resc\":{a.Resc.Count}");
             if (a.Victim != 0 && a.VSt < 4) { if (a.Dead) FinishDeath(a); else GoHome(a, "超时"); }
             foreach (var car in a.Cars) if (car.Fate < 2) { Effect(FadeFx, vs[car.V].GetLastFramePosition(), 1f); ReleaseVehicleSafe(car.V); car.Fate = 2; Faded++; }
-            Finish(a, "没人来拖，坏车冒烟消失", EvGray);
+            Finish(a, "超过最长持续时间，收尾", EvGray);
+        }
+
+        // 0.1.7（用户 2026-12-26「统一消失吧」）：事故车到时间冒烟淡出，不占路
+        static void StepWreck(Acc a, uint now)
+        {
+            if (now - a.Start < H(Settings.I.WreckHours)) return;
+            var vs = Singleton<VehicleManager>.instance.m_vehicles.m_buffer; bool any = false;
+            foreach (var car in a.Cars)
+            {
+                if (car.Fate != 0) continue;
+                Effect(FadeFx, vs[car.V].GetLastFramePosition(), 1f); ReleaseVehicleSafe(car.V); car.Fate = 2; Faded++; any = true;
+                CTrace.E("wreck_gone", $"\"acc\":{a.Id},\"veh\":{car.V},\"minutes\":{CTrace.N((now - a.Start) / (float)H(1f) * 60f)}");
+            }
+            if (any) Log($"「{a.Where}」的事故车已清走，道路恢复通行", a.Pos, EvGreen);
         }
 
         // 关总开关 / 禁用 / 「清除全部」按钮：所有事故按兜底收尾，表全部清空，恢复原版

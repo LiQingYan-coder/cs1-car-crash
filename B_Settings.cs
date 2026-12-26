@@ -14,8 +14,10 @@ namespace CarCrash
     {
         // —— 触发：两车车身重叠 + 同一高度 + 还在互相接近，才算「撞上」；每次撞上各掷一次骰子 ——
         public bool Enabled = true;
-        public float TriggerKmh = 8f, OverlapPct = 90f, HeightTol = 2f, BasePermille = 20f, SpeedExp = 1f;
-        public float CongestionMult = 1.5f, CrowdCount = 6f, RainMult = 2f, FogMult = 1.5f, NightMult = 1.3f, WetPct = 50f;
+        public float TriggerKmh = 8f, OverlapPct = 90f, HeightTol = 2f;
+        // 0.1.7（用户 2026-12-26「真实一个小时最多撞一两次」「把车祸发生概率变成一个滑块」）：频率按真实时间（不暂停时）算，
+        // 和游戏倍速、车流多少无关。删掉了基础‰、速度指数、拥堵/雨雾/夜间倍率（旧设置文件里这些字段读档时忽略）
+        public float PerHour = 2f;
         // —— 兜底（只防堵死，不是频率）——
         public float CooldownRadius = 150f, CooldownHours = 1f, MaxActive = 3f, MaxHours = 2f;
         // —— 分级与伤亡 ——
@@ -25,11 +27,12 @@ namespace CarCrash
         // —— 救援派车 ——
         public bool SendHearse = true;   // 0.1.1 灵车开到路边收殓（用户 2026-12-25「司机死路边，灵车为什么去他家呀？」）
         public float HearseWaitHours = 3f;
-        public bool SendAmbulance = true, SendPolice = true, PoliceMedium = false, SendTow = true;   // 0.1.2（用户 2026-12-25「消防跟这事没关系」「参与方有些多」）：拖车只认道路养护，删掉灾难救援/消防兜底（旧设置文件里的 UseDisaster/UseFire 读档时忽略）
-        public float NoTowHours = 4f;
-        public bool OnlyOwnedArea = true;   // 0.1.3（用户 2026-12-25「只发生在我已经买了的地图块里，外边的事别管」）   // 0.1.2 没有道路养护车来拖时，坏车停多久自己消失（比拖走慢，体现养护站的价值）
+        public bool SendAmbulance = true, SendPolice = true, PoliceMedium = false;
+        // 0.1.7（用户 2026-12-26「统一消失吧，跟拖车、道路养护没关系了」）：不再派拖车，中等/严重事故车停这么久后冒烟消失（旧设置里的 SendTow/NoTowHours/HookHours/TowMeters/TowHours 读档时忽略）
+        public float WreckHours = 0.5f;
+        public bool OnlyOwnedArea = true;   // 0.1.3（用户 2026-12-25「只发生在我已经买了的地图块里，外边的事别管」）
         public float DispatchDist = 5000f, RetryHours = 0.25f, ArriveRadius = 40f, AmbStopDist = 15f, TreatHours = 0.1f, MaxRescue = 12f, ParkNudge = 1f;
-        public float HookHours = 0.2f, TowMeters = 400f, TowHours = 0.5f, EnrouteHours = 1.5f;
+        public float EnrouteHours = 1.5f;
         // 0.1.4（用户 2026-12-26「两车隔着隔离带」「出车失败」）：撞后最多滑多远；路线终点离现场太远就地靠边的距离；同一事故同类车失败几次放弃
         public float SlideMax = 2f, FarPark = 60f, MaxFails = 3f;
         // —— 反馈 ——
@@ -49,12 +52,13 @@ namespace CarCrash
             catch (Exception e) { Debug.LogWarning("[CarCrash] 读设置失败，用默认值: " + e.Message); I = new Settings(); }
             Migrate();
         }
-        const int CurrentVersion = 2;
+        const int CurrentVersion = 3;
         // 以后改默认值时在这里登记「旧默认 → 新默认」：用户没动过（还等于旧默认）的才换
         static void Migrate()
         {
             var s = I; if (s.SettingsVersion >= CurrentVersion) return;
             if (s.SettingsVersion < 2 && Mathf.Approximately(s.SoundGap, 1.5f)) s.SoundGap = 0.8f;   // 0.1.5：只有近看时才出声，间隔可以短些
+            if (s.SettingsVersion < 3 && Mathf.Approximately(s.MinorHours, 0.5f)) s.MinorHours = 0.25f;   // 0.1.7：轻微事故少堵一会儿
             s.SettingsVersion = CurrentVersion; Save();
         }
         public static void Save()

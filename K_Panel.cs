@@ -1,4 +1,4 @@
-// 游戏内面板（照 ZombieOutbreak ZPanel）：能折叠、整块可拖动、右下角改大小，位置/大小/折叠状态持久化；有图例、事故列表、事件播报（点一条跳过去，跳前核对对象仍在）。
+﻿// 游戏内面板（照 ZombieOutbreak ZPanel）：能折叠、整块可拖动、右下角改大小，位置/大小/折叠状态持久化；有图例、事故列表、事件播报（点一条跳过去，跳前核对对象仍在）。
 // 头顶标签、音效也在这里（主线程）。只读模拟线程的快照和事件队列，不等模拟线程。
 using System;
 using System.Collections.Generic;
@@ -54,7 +54,7 @@ namespace CarCrash
                 b.eventClick += (c, p) => ToolClick(k); tools.Add(b);
             }
             legend = AddUIComponent<UILabel>(); legend.isInteractive = false; legend.textScale = 0.68f; legend.autoSize = false; legend.wordWrap = true; legend.height = 84;
-            legend.text = "图例（按住面板空白处可拖动）：地上大圈 = 事故点，黄 = 轻微、橙 = 中等、红 = 严重\n白色小圈 = 伤员，深红小圈 + 暗红色小人 = 死者　蓝圈 = 赶来/在场的救援车\n伤员躺着被人拉到路边（借原版平躺朝向，不是 bug）；救护车、警车、养护拖车都停路边\nCtrl+Shift+K 显示/隐藏面板";
+            legend.text = "图例（按住面板空白处可拖动）：地上大圈 = 事故点，黄 = 轻微、橙 = 中等、红 = 严重\n白色小圈 = 伤员，深红小圈 + 暗红色小人 = 死者　蓝圈 = 赶来/在场的救援车\n伤员躺着被人拉到路边（借原版平躺朝向，不是 bug）；救护车、警车停路边；中等/严重事故车到时间冒烟消失，不派拖车\nCtrl+Shift+K 显示/隐藏面板";
             listTitle = AddUIComponent<UILabel>(); listTitle.isInteractive = false; listTitle.textScale = 0.8f; listTitle.text = "进行中的事故（点一行跳过去）";
             for (int i = 0; i < 6; i++) rows.Add(MakeRow(i, true));
             feedTitle = AddUIComponent<UILabel>(); feedTitle.isInteractive = false; feedTitle.textScale = 0.8f; feedTitle.text = "事件播报（点一条跳过去）";
@@ -186,8 +186,8 @@ namespace CarCrash
             var snap = C.Snap; int n0 = 0, n1 = 0, n2 = 0; foreach (var a in snap) { if (a.Level == 0) n0++; else if (a.Level == 1) n1++; else n2++; }
             float slick = 0, fog = 0; try { C.Weather(out slick, out fog); } catch { }
             bool night = Singleton<SimulationManager>.instance.m_isNightTime;
-            label.text = $"进行中 {snap.Length} 起（轻微 {n0}，中等 {n1}，严重 {n2}）　全城上限 {(int)Settings.I.MaxActive}\n近 1 游戏小时：检测到撞上 {C.Contacts.Count} 次，变成事故 {C.Crashes.Count} 起\n累计：事故 {C.TotalAcc}，受伤 {C.Injured}，死亡 {C.Killed}，送医 {C.AmbLoaded}，拖走 {C.Towed}，淡出 {C.Faded}，派车失败 {C.DispatchFail}\n路滑 {slick * 100f:0}%　雾 {fog * 100f:0}%　{(night ? "夜间" : "白天")}　基础几率 {Settings.I.BasePermille:0}‰{(Settings.I.Enabled ? "" : "　【总开关已关】")}";
-            mini.text = $"进行中 {snap.Length} 起　近 1 小时撞上 {C.Contacts.Count} 次";
+            label.text = $"进行中 {snap.Length} 起（轻微 {n0}，中等 {n1}，严重 {n2}）　全城上限 {(int)Settings.I.MaxActive}\n频率：每真实小时约 {Settings.I.PerHour:0.#} 起　下一起约 {Mathf.Max(0f, C.NextInSec) / 60f:0} 分钟后（暂停不计）\n累计：事故 {C.TotalAcc}，受伤 {C.Injured}，死亡 {C.Killed}，送医 {C.AmbLoaded}，事故车清走 {C.Faded}，派车失败 {C.DispatchFail}\n路滑 {slick * 100f:0}%　雾 {fog * 100f:0}%　{(night ? "夜间" : "白天")}　近 1 游戏小时撞上 {C.Contacts.Count} 次{(Settings.I.Enabled ? "" : "　【总开关已关】")}";
+            mini.text = $"进行中 {snap.Length} 起　下一起约 {Mathf.Max(0f, C.NextInSec) / 60f:0} 分钟后";
             if (Settings.I.PanelCollapsed) return;
             for (int i = 0; i < rows.Count; i++)
             {

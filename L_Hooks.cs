@@ -14,7 +14,7 @@ namespace CarCrash
             if (mode != LoadMode.LoadGame && mode != LoadMode.NewGame && mode != LoadMode.NewGameFromScenario) return;
             C.Reset(); C.FindDaySlow(); C.FindEffects();
             C.Loaded = true;
-            CTrace.Open(); CTrace.E("session_start", $"\"version\":\"0.1.6\",\"patch_ok\":{Patches.Ok},\"patch_fail\":{Patches.Fail}");
+            CTrace.Open(); CTrace.E("session_start", $"\"version\":\"0.1.7\",\"per_hour\":{CTrace.N(Settings.I.PerHour)},\"patch_ok\":{Patches.Ok},\"patch_fail\":{Patches.Fail}");
             CPanel.Create();
             Debug.Log("[CarCrash] 已就绪。Ctrl+Shift+K 开关面板");
         }
@@ -27,6 +27,7 @@ namespace CarCrash
         public override void OnUpdate(float realTimeDelta, float simulationTimeDelta)
         {
             if (!C.Loaded) return;
+            C.AddPlayTime(realTimeDelta);
             bool mod = (Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl)) && (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift));
             if (mod && Input.GetKeyDown(KeyCode.K)) CPanel.Toggle();
         }

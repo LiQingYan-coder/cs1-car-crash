@@ -1,7 +1,7 @@
 // 判定「真的撞上」：每帧扫 1024 个车辆编号（每辆车每 16 帧一次，和原版车辆步同频），查它所在及相邻 8 格的车辆网格
 // （VehicleManager.m_vehicleGrid，32 米格、540×540，链表 m_nextGridVehicle，反编译 465685–466749 核过）。
 // 两车：车身重叠（中心线 m_segment 距离 < 两车半宽之和 × 比例）+ 同一高度 + 都不在地下/过渡/楼里 + 都不是挂车列车 + 接近速度 > 门槛。
-// 每次撞上（同一对车 1024 帧内只算一次）掷一次骰子：基础‰ × 接近速度系数 × 拥堵加成 × 雨雾倍率 × 夜间倍率。
+// 0.1.7 起频率按真实时间排期（每真实小时 N 起，D_Core.Due）：没到点的撞上只计数；到点后的撞上按接近速度掷骰，出了事故就重新排期。
 using System.Collections.Generic;
 using ColossalFramework;
 using ColossalFramework.Math;
@@ -90,21 +90,22 @@ namespace CarCrash
             Contacts.Enqueue(now); TotalContacts++;
             Vector3 mid = (fa.m_position + fb.m_position) * 0.5f;
             if (Accs.Count >= (int)s.MaxActive || InCooldown(mid)) return;
-            bool cong = (vs[a].m_flags & Vehicle.Flags.Congestion) != 0 || (vs[b].m_flags & Vehicle.Flags.Congestion) != 0 || CountNear(mid, 30f, (int)s.CrowdCount) >= (int)s.CrowdCount;
+            // 0.1.7：没到排期就不出事故；到点后这次真撞上按接近速度掷骰（门槛 2 及以上必中，最低 10%），出了就重新排期
+            if (!Due()) return;
             float slick, fog; Weather(out slick, out fog);
-            float pm = s.BasePermille * Mathf.Pow(Mathf.Max(kmh, 1f) / 20f, s.SpeedExp) * (cong ? s.CongestionMult : 1f)
-                       * (1f + (s.RainMult - 1f) * slick + (s.FogMult - 1f) * fog) * (Singleton<SimulationManager>.instance.m_isNightTime ? s.NightMult : 1f);
-            if (rnd.Int32(1000000u) >= pm * 1000f) return;
+            float pAcc = Mathf.Clamp(kmh / Mathf.Max(1f, s.Level2Kmh), 0.1f, 1f);
+            if (rnd.Int32(1000u) >= pAcc * 1000f) return;
+            Reschedule();
             bool big = sa.z >= s.BigCarLen || sb.z >= s.BigCarLen;
             byte lv = (byte)(kmh < s.Level1Kmh ? 0 : kmh < s.Level2Kmh ? 1 : 2);
             if (s.BumpUp && lv < 2 && (big || slick > 0.3f || fog > 0.3f)) lv++;
-            CreateAccident(a, b, kmh, lv, mid, now, false, $"\"p_permille\":{CTrace.N(pm)},\"cong\":{(cong ? "true" : "false")},\"slick\":{CTrace.N(slick)},\"fog\":{CTrace.N(fog)},\"big\":{(big ? "true" : "false")}");
+            CreateAccident(a, b, kmh, lv, mid, now, false, $"\"p_acc\":{CTrace.N(pAcc)},\"next_in_min\":{CTrace.N(NextInSec / 60f)},\"play_min\":{CTrace.N(PlaySec / 60f)},\"slick\":{CTrace.N(slick)},\"fog\":{CTrace.N(fog)},\"big\":{(big ? "true" : "false")}");
         }
 
         internal static void Weather(out float slick, out float fog)
         {
             var wm = Singleton<WeatherManager>.instance;
-            slick = Mathf.Clamp01(Mathf.Max(wm.m_currentRain, wm.m_groundWetness * Settings.I.WetPct / 100f)); fog = Mathf.Clamp01(wm.m_currentFog);
+            slick = Mathf.Clamp01(Mathf.Max(wm.m_currentRain, wm.m_groundWetness * 0.5f)); fog = Mathf.Clamp01(wm.m_currentFog);
         }
 
         static bool InCooldown(Vector3 p)
@@ -227,7 +228,7 @@ namespace CarCrash
                 else acc.VSt = 7;   // 货车/服务车：无伤亡，只处理车
             }
             else acc.VSt = 7;
-            acc.NextPol = now + 64; acc.NextTow = now + 128; acc.NextSmoke = now + 32;
+            acc.NextPol = now + 64; acc.NextSmoke = now + 32;
             Accs[acc.Id] = acc; TotalAcc++; Crashes.Enqueue(now);
             Cooldowns.Add(new Vector4(mid.x, mid.y, mid.z, now + H(s.CooldownHours)));
             Effect(ImpactFx, mid, 1f); Sound(lv, mid);
@@ -280,8 +281,7 @@ namespace CarCrash
             }
             foreach (var r in a.Resc) { if (r.St >= 3) continue; parts.Add(KindName(r.Kind) + (r.St == 0 ? "在途" : r.St == 1 ? "靠边中" : "到场")); }
             int left = 0; foreach (var c in a.Cars) if (c.Fate == 0) left++;
-            int towing = 0; foreach (var c in a.Cars) if (c.Fate == 1) towing++;
-            if (left > 0) parts.Add($"事故车 {left} 辆待拖"); if (towing > 0) parts.Add($"拖走中 {towing} 辆");
+            if (left > 0) parts.Add($"事故车 {left} 辆，稍后冒烟消失");
             return string.Join("，", parts.ToArray());
         }
         internal static string KindName(byte k) => k == 0 ? "警车" : k == 1 ? "救护车" : k == 2 ? "养护车" : k == 3 ? "灾难救援车" : k == 4 ? "消防车" : "灵车";
