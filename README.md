@@ -7,7 +7,7 @@
 
 ## English
 
-**Car Crash 0.1.9** — Traffic accidents that only happen where cars really collide: two vehicles whose bodies overlap at the same height while still closing in. Frequency is one slider in real time (default about 2 per real hour). Minor / medium / severe; the injured or killed person is the real driver, dragged to the curb; ambulance and police park at the roadside; wrecks fade out after a while, no tow trucks.
+**Car Crash 0.1.10** — Traffic accidents that only happen where cars really collide: two vehicles whose bodies overlap at the same height while still closing in. Frequency is one slider in real time (default about 2 per real hour). Minor / medium / severe; the injured or killed person is the real driver, dragged to the curb; ambulance and police park at the roadside; wrecks fade out after a while, no tow trucks.
 
 ### 1. Features
 
@@ -40,7 +40,7 @@ Report issues with the game's `output_log.txt`; the mod logs with its own prefix
 
 ## 中文
 
-**车祸 0.1.9**：只在两车真撞上的地方出车祸：车身重叠、同一高度、还在互相靠近。频率只有一个滑块，按真实时间算（默认每真实小时约 2 起）。分轻微、中等、严重；伤员或死者就是事故车里的真实司机，被人拉到路边；救护车、警车停在路边处理；事故车到时间冒烟消失，不派拖车。
+**车祸 0.1.10**：只在两车真撞上的地方出车祸：车身重叠、同一高度、还在互相靠近。频率只有一个滑块，按真实时间算（默认每真实小时约 2 起）。分轻微、中等、严重；伤员或死者就是事故车里的真实司机，被人拉到路边；救护车、警车停在路边处理；事故车到时间冒烟消失，不派拖车。
 
 ### 一、功能
 
