@@ -8,7 +8,7 @@ namespace CarCrash
 {
     public class Mod : IUserMod
     {
-        public string Name => "车祸 CarCrash 0.1.9";
+        public string Name => "车祸 CarCrash 0.1.10";
         public string Description => "两车真撞上（车身重叠、同一高度、还在互相靠近）才会掷骰子出车祸；分轻微/中等/严重，伤员由人拉到路边，救护车、警车停在路边处理，事故车到时间冒烟消失。频率按真实时间算，默认每小时约 2 起。Ctrl+Shift+K 开面板。";
 
         public void OnEnabled() { Settings.Load(); HarmonyHelper.DoOnHarmonyReady(Patches.Apply); }

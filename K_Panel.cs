@@ -11,7 +11,7 @@ namespace CarCrash
     public class CPanel : UIPanel
     {
         static CPanel inst;
-        UILabel label, legend, listTitle, feedTitle, mini; UIDragHandle dragHandle; UIButton collapseBtn, sizer; Sizer resize; float next;
+        UILabel label, legend, listTitle, feedTitle, mini; UIDragHandle dragHandle; UIButton collapseBtn, sizer; Sizer resize; float next; RoundBubble bubble;
         readonly List<UIComponent> fixedParts = new List<UIComponent>();
         readonly List<UIButton> rows = new List<UIButton>(), feed = new List<UIButton>(), tools = new List<UIButton>();
         readonly List<int> rowAcc = new List<int>(); readonly List<C.Ev> feedEv = new List<C.Ev>();
@@ -24,10 +24,11 @@ namespace CarCrash
             if (inst == null) return;
             foreach (var t in inst.tags) if (t != null) UnityEngine.Object.Destroy(t.gameObject);
             foreach (var s in inst.srcs) if (s != null) UnityEngine.Object.Destroy(s.gameObject);
+            if (inst.bubble != null) UnityEngine.Object.Destroy(inst.bubble.gameObject);
             UnityEngine.Object.Destroy(inst.gameObject); inst = null;
         }
-        public static void Toggle() { if (inst != null) inst.isVisible = !inst.isVisible; }
-        public static void ResetPos() { if (inst != null) { inst.relativePosition = new Vector3(80, 140); inst.size = new Vector2(380, 560); inst.Layout(); inst.ApplyCollapse(); } }
+        public static void Toggle() { if (inst == null) return; if (Settings.I.PanelCollapsed && inst.bubble != null) inst.bubble.isVisible = !inst.bubble.isVisible; else inst.isVisible = !inst.isVisible; }
+        public static void ResetPos() { if (inst != null) { inst.relativePosition = new Vector3(80, 140); inst.size = new Vector2(380, 560); if (inst.bubble != null) inst.bubble.ResetPos(); inst.Layout(); inst.ApplyCollapse(); } }
 
         public override void Start()
         {
@@ -37,7 +38,7 @@ namespace CarCrash
             relativePosition = new Vector3(Settings.I.PanelX, Settings.I.PanelY);
             dragHandle = AddUIComponent<UIDragHandle>(); dragHandle.relativePosition = Vector3.zero; dragHandle.target = this;
             dragHandle.eventMouseUp += (c, p) => { ClampOnScreen(); Settings.I.PanelX = relativePosition.x; Settings.I.PanelY = relativePosition.y; Settings.Save(); };
-            var title = AddUIComponent<UILabel>(); title.isInteractive = false; title.text = "车祸 0.1.9"; title.textScale = 1.1f; title.relativePosition = new Vector3(12, 10);
+            var title = AddUIComponent<UILabel>(); title.isInteractive = false; title.text = "车祸 0.1.10"; title.textScale = 1.1f; title.relativePosition = new Vector3(12, 10);
             fixedParts.Add(dragHandle); fixedParts.Add(title);
             collapseBtn = AddUIComponent<UIButton>(); collapseBtn.width = 28; collapseBtn.height = 26; collapseBtn.tooltip = "折叠 / 展开面板";
             collapseBtn.normalBgSprite = "ButtonMenu"; collapseBtn.hoveredBgSprite = "ButtonMenuHovered"; collapseBtn.pressedBgSprite = "ButtonMenuPressed";
@@ -60,6 +61,7 @@ namespace CarCrash
             feedTitle = AddUIComponent<UILabel>(); feedTitle.isInteractive = false; feedTitle.textScale = 0.8f; feedTitle.text = "事件播报（点一条跳过去）";
             for (int i = 0; i < 14; i++) feed.Add(MakeRow(i, false));
             sizer = Sizer.Handle(this); resize = new Sizer(this, sizer, new Vector2(340, 320)); fixedParts.Add(sizer);
+            bubble = RoundBubble.Create("CarCrash", "祸", title.text, () => { Settings.I.PanelCollapsed = false; Settings.Save(); ApplyCollapse(); });
             Layout(); ApplyCollapse();
         }
 
@@ -105,6 +107,7 @@ namespace CarCrash
             collapseBtn.text = col ? "＋" : "－";
             Layout(); ClampOnScreen();
             if (!col) { foreach (var b in rows) b.isVisible = false; foreach (var b in feed) b.isVisible = false; }
+            if (bubble != null) bubble.Apply(this, col);   // 折叠 = 只剩小圆圈
         }
 
         void ToolClick(int k)
@@ -187,7 +190,7 @@ namespace CarCrash
             float slick = 0, fog = 0; try { C.Weather(out slick, out fog); } catch { }
             bool night = Singleton<SimulationManager>.instance.m_isNightTime;
             label.text = $"进行中 {snap.Length} 起（轻微 {n0}，中等 {n1}，严重 {n2}）　全城上限 {(int)Settings.I.MaxActive}\n频率：每真实小时约 {Settings.I.PerHour:0.#} 起　下一起约 {Mathf.Max(0f, C.NextInSec) / 60f:0} 分钟后（暂停不计）\n累计：事故 {C.TotalAcc}，受伤 {C.Injured}，死亡 {C.Killed}，送医 {C.AmbLoaded}，事故车清走 {C.Faded}，派车失败 {C.DispatchFail}\n路滑 {slick * 100f:0}%　雾 {fog * 100f:0}%　{(night ? "夜间" : "白天")}　近 1 游戏小时撞上 {C.Contacts.Count} 次{(Settings.I.Enabled ? "" : "　【总开关已关】")}";
-            mini.text = $"进行中 {snap.Length} 起　下一起约 {Mathf.Max(0f, C.NextInSec) / 60f:0} 分钟后";
+            mini.text = $"进行中 {snap.Length} 起　下一起约 {Mathf.Max(0f, C.NextInSec) / 60f:0} 分钟后"; if (bubble != null) bubble.SetSummary(mini.text);
             if (Settings.I.PanelCollapsed) return;
             for (int i = 0; i < rows.Count; i++)
             {
